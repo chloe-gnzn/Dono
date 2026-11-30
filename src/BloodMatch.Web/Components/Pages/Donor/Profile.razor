@@ -1,0 +1,306 @@
+@page "/donor/profile"
+@attribute [Authorize(Policy = AuthPolicies.DonorOnly)]
+@inject DonorService DonorService
+@inject BloodRequestService RequestService
+@inject NavigationManager Nav
+
+<PageTitle>Donor profile &amp; screening - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Volunteer donor</p>
+            <h1 class="mt-1">Donor profile &amp; self-screening</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Keep your blood type, location preference, and availability up to date to receive compatible alerts.
+            </p>
+        </div>
+
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/donor">
+            Back to dashboard
+        </AppButton>
+    </header>
+
+    <AppAlert Variant="AlertVariant.Info" Title="Medical screening disclaimer">
+        Completing this self-screening helps filter basic eligibility before match alerts are sent, but
+        <strong>the receiving hospital blood bank makes the final medical eligibility decision</strong> after on-site physical and laboratory screening.
+    </AppAlert>
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading your donor profile...</span>
+            </div>
+        </AppCard>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <AppAlert Variant="AlertVariant.Danger" Title="Could not save profile">@_error</AppAlert>
+        }
+        @if (!string.IsNullOrWhiteSpace(_success))
+        {
+            <AppAlert Variant="AlertVariant.Success" Title="Profile saved">@_success</AppAlert>
+        }
+
+        <EditForm Model="_input" OnValidSubmit="SaveAsync" FormName="donor-profile-form">
+            <DataAnnotationsValidator />
+
+            <div class="space-y-6">
+                <AppCard Offset="true" Title="Donor details &amp; location preference">
+                    <div class="grid gap-5 md:grid-cols-2">
+                        <FormField Label="Blood type" InputId="donor-bt" Required="true">
+                            <InputSelect id="donor-bt" class="form-input" @bind-Value="_input.BloodType">
+                                @foreach (var bt in BloodRequestLabels.BloodTypes)
+                                {
+                                    <option value="@bt">@bt</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _input.BloodType" />
+                        </FormField>
+
+                        <FormField Label="Date of birth" InputId="donor-dob" Required="true" Hint="Standard donation age is 18–65 (16–17 with parental consent at hospital).">
+                            <input id="donor-dob"
+                                   type="date"
+                                   class="form-input"
+                                   value="@_input.DateOfBirthLocal.ToString("yyyy-MM-dd")"
+                                   @onchange="OnDobChanged" />
+                        </FormField>
+
+                        <FormField Label="Last blood donation date" InputId="donor-last" Hint="Leave blank if you have never donated before (56-day wait rule).">
+                            <input id="donor-last"
+                                   type="date"
+                                   class="form-input"
+                                   value="@(_input.LastDonationDateLocal?.ToString("yyyy-MM-dd") ?? string.Empty)"
+                                   @onchange="OnLastDonationChanged" />
+                        </FormField>
+
+                        <FormField Label="Search radius (km)" InputId="donor-radius" Required="true" Hint="Distance around your preferred city.">
+                            <InputNumber id="donor-radius" class="form-input" @bind-Value="_input.SearchRadiusKm" min="5" max="500" />
+                            <ValidationMessage For="() => _input.SearchRadiusKm" />
+                        </FormField>
+
+                        <FormField Label="Preferred province / metro" InputId="donor-prov" Required="true">
+                            <select id="donor-prov" class="form-input" value="@_input.PreferredProvince" @onchange="OnProvinceChanged">
+                                <option value="">Select province...</option>
+                                @foreach (var prov in Provinces)
+                                {
+                                    <option value="@prov">@prov</option>
+                                }
+                            </select>
+                            <ValidationMessage For="() => _input.PreferredProvince" />
+                        </FormField>
+
+                        <FormField Label="Preferred city / municipality" InputId="donor-city" Required="true">
+                            @if (CitiesForProvince.Count > 0)
+                            {
+                                <InputSelect id="donor-city" class="form-input" @bind-Value="_input.PreferredCity">
+                                    <option value="">Select city...</option>
+                                    @foreach (var city in CitiesForProvince)
+                                    {
+                                        <option value="@city">@city</option>
+                                    }
+                                </InputSelect>
+                            }
+                            else
+                            {
+                                <InputText id="donor-city" class="form-input" @bind-Value="_input.PreferredCity" placeholder="Enter city" />
+                            }
+                            <ValidationMessage For="() => _input.PreferredCity" />
+                        </FormField>
+                    </div>
+
+                    @if (_input.LastDonationDateLocal is not null)
+                    {
+                        var nextEligible = _input.LastDonationDateLocal.Value.Date.AddDays(56);
+                        var isReady = DateTime.Today >= nextEligible;
+
+                        <div class="mt-5 rounded-xl border border-ink/10 bg-aqua-50/60 px-4 py-3 text-xs">
+                            <strong class="text-ink">56-day interval preview:</strong>
+                            @if (isReady)
+                            {
+                                <span class="text-emerald-700 font-semibold"> Eligible now (56+ days since last donation).</span>
+                            }
+                            else
+                            {
+                                <span class="text-amber-800 font-semibold"> Next eligible date is @nextEligible.ToString("MMM d, yyyy").</span>
+                            }
+                        </div>
+                    }
+
+                    <div class="mt-5 border-t border-ink/10 pt-4">
+                        <label class="flex cursor-pointer items-center justify-between gap-4">
+                            <div>
+                                <span class="block text-sm font-bold text-ink">Available for donor matching</span>
+                                <span class="block text-xs text-ink-soft">Turn off anytime to pause incoming compatible request alerts.</span>
+                            </div>
+                            <input type="checkbox"
+                                   class="h-5 w-5 rounded border-ink/30 text-brand-600 focus:ring-brand-500"
+                                   @bind="_input.IsAvailable" />
+                        </label>
+                    </div>
+                </AppCard>
+
+                <AppCard Title="Self-screening questionnaire" Subtitle="Answer honestly. Final screening is conducted by hospital staff.">
+                    <div class="space-y-4 text-sm">
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_input.WeightOk" />
+                            <span>
+                                <strong>Weight confirmation:</strong> I weigh at least 50 kg (110 lbs).
+                            </span>
+                        </label>
+
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_input.FeelingWellToday" />
+                            <span>
+                                <strong>General health:</strong> I am feeling well and have no fever, cough, cold, sore throat, or active infection.
+                            </span>
+                        </label>
+
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_input.NoRecentTattooOrSurgery" />
+                            <span>
+                                <strong>Recent procedures:</strong> I have had no tattoo, body piercing, or major dental/surgical procedure within the deferral window (6–12 months).
+                            </span>
+                        </label>
+
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_input.NoDisqualifyingCondition" />
+                            <span>
+                                <strong>Medical history:</strong> To the best of my knowledge, I have no blood-borne infection or disqualifying chronic medical condition.
+                            </span>
+                        </label>
+
+                        <div class="rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+                            <label class="flex cursor-pointer items-start gap-3">
+                                <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_input.HospitalDisclaimerAccepted" />
+                                <span class="text-xs leading-relaxed text-ink">
+                                    <strong>Hospital final decision acknowledgement (required):</strong>
+                                    I understand that this self-screening does not clear me to donate; the receiving hospital blood bank performs the official physical exam and blood testing and makes the final eligibility decision.
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-5">
+                        <AppButton Variant="ButtonVariant.Outline" Href="/donor">Cancel</AppButton>
+                        <AppButton Type="submit" Loading="_saving">Save donor profile</AppButton>
+                    </div>
+                </AppCard>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private DonorProfileFormInput _input = new();
+    private IReadOnlyList<PhLocationModel> _locations = [];
+
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+    private string? _success;
+
+    private IReadOnlyList<string> Provinces => _locations
+        .Select(l => l.Province)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private IReadOnlyList<string> CitiesForProvince => string.IsNullOrWhiteSpace(_input.PreferredProvince)
+        ? []
+        : _locations
+            .Where(l => string.Equals(l.Province, _input.PreferredProvince, StringComparison.OrdinalIgnoreCase))
+            .Select(l => l.City)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _locations = await RequestService.GetLocationsAsync();
+        var (existing, _) = await DonorService.GetMyProfileAsync();
+
+        if (existing is not null)
+        {
+            var answers = existing.ScreeningAnswers ?? new Dictionary<string, bool>();
+            _input = new DonorProfileFormInput
+            {
+                BloodType = existing.BloodType,
+                DateOfBirthLocal = existing.DateOfBirth.ToDateTime(TimeOnly.MinValue),
+                LastDonationDateLocal = existing.LastDonationDate?.ToDateTime(TimeOnly.MinValue),
+                WeightOk = existing.WeightOk,
+                IsAvailable = existing.IsAvailable,
+                PreferredProvince = existing.PreferredProvince,
+                PreferredCity = existing.PreferredCity,
+                SearchRadiusKm = existing.SearchRadiusKm,
+                FeelingWellToday = answers.TryGetValue("feeling_well_today", out var fw) ? fw : existing.MedicalDeclaration,
+                NoRecentTattooOrSurgery = answers.TryGetValue("no_recent_tattoo_or_surgery", out var nt) ? nt : existing.MedicalDeclaration,
+                NoDisqualifyingCondition = answers.TryGetValue("no_disqualifying_condition", out var nd) ? nd : existing.MedicalDeclaration,
+                HospitalDisclaimerAccepted = answers.TryGetValue("hospital_disclaimer_accepted", out var hd) ? hd : existing.MedicalDeclaration
+            };
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private void OnDobChanged(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString(), out var dt))
+        {
+            _input.DateOfBirthLocal = dt;
+        }
+    }
+
+    private void OnLastDonationChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            _input.LastDonationDateLocal = null;
+        }
+        else if (DateTime.TryParse(raw, out var dt))
+        {
+            _input.LastDonationDateLocal = dt;
+        }
+    }
+
+    private void OnProvinceChanged(ChangeEventArgs e)
+    {
+        _input.PreferredProvince = e.Value?.ToString() ?? string.Empty;
+        _input.PreferredCity = CitiesForProvince.FirstOrDefault() ?? string.Empty;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _success = null;
+        _saving = true;
+
+        try
+        {
+            var result = await DonorService.SaveProfileAsync(_input);
+            if (!result.Succeeded)
+            {
+                _error = result.ErrorMessage;
+                return;
+            }
+
+            _success = "Donor profile and self-screening saved.";
+            Nav.NavigateTo("/donor");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

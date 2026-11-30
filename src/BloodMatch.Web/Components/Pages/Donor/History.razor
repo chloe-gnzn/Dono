@@ -1,0 +1,133 @@
+@page "/donor/history"
+@attribute [Authorize(Policy = AuthPolicies.DonorOnly)]
+@inject DonorService DonorService
+
+<PageTitle>Donation history - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-5xl space-y-6 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Volunteer donor</p>
+            <h1 class="mt-1">Donation &amp; match history</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Anonymized record of requests matched to your profile and your 56-day donation interval.
+            </p>
+        </div>
+
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/donor">
+            &larr; Back to dashboard
+        </AppButton>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <AppAlert Variant="AlertVariant.Danger">@_error</AppAlert>
+    }
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading history...</span>
+            </div>
+        </AppCard>
+    }
+    else
+    {
+        @if (_profile is not null)
+        {
+            var eligibility = DonorEligibilityStatus.Evaluate(_profile);
+            <AppCard>
+                <div class="flex flex-wrap items-center justify-between gap-4 text-sm">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Last donation date</p>
+                        <p class="mt-1 font-bold text-ink">
+                            @(_profile.LastDonationDate?.ToString("MMMM d, yyyy") ?? "None recorded")
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">56-day eligibility</p>
+                        <p class="mt-1 font-bold @(eligibility.Is56DayEligible ? "text-emerald-700" : "text-amber-800")">
+                            @(eligibility.Is56DayEligible
+                                ? "Eligible now"
+                                : $"Eligible on {eligibility.NextEligibleDate:MMMM d, yyyy} ({eligibility.DaysRemaining} day(s) left)")
+                        </p>
+                    </div>
+                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/donor/profile">
+                        Update donation date
+                    </AppButton>
+                </div>
+            </AppCard>
+        }
+
+        @if (_matches.Count == 0)
+        {
+            <AppCard Title="No match history yet" Subtitle="Compatible request notifications will appear here once matching starts.">
+                <p class="text-sm text-ink-soft">
+                    Patient names and contact details are never stored in donor match history.
+                </p>
+            </AppCard>
+        }
+        else
+        {
+            <div class="grid gap-3">
+                @foreach (var item in _matches)
+                {
+                    <AppCard>
+                        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-xs font-bold text-brand-600">@item.PublicRef</span>
+                                    <AppBadge Variant="@StatusVariant(item.MatchStatus)">@item.MatchStatus</AppBadge>
+                                </div>
+                                <p class="font-semibold text-ink">
+                                    @item.BloodTypeNeeded &middot; @BloodRequestLabels.FormatComponent(item.Component) &middot; @item.HospitalName (@item.City)
+                                </p>
+                                <p class="text-xs text-ink-soft">
+                                    Notified @item.NotifiedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                                    @if (item.RespondedAt is not null)
+                                    {
+                                        <span> &middot; Responded @item.RespondedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</span>
+                                    }
+                                </p>
+                            </div>
+                        </div>
+                    </AppCard>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private DonorProfileModel? _profile;
+    private IReadOnlyList<DonorMatchedRequestViewModel> _matches = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var (profile, pErr) = await DonorService.GetMyProfileAsync();
+        var (matches, mErr) = await DonorService.GetMatchedRequestsAsync();
+        _profile = profile;
+        _matches = matches;
+        _error = pErr ?? mErr;
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private static BadgeVariant StatusVariant(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "fulfilled" => BadgeVariant.Success,
+        "accepted" => BadgeVariant.Info,
+        "notified" => BadgeVariant.Brand,
+        "declined" => BadgeVariant.Neutral,
+        _ => BadgeVariant.Warning
+    };
+}

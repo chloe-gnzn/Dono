@@ -1,0 +1,316 @@
+@page "/donor"
+@attribute [Authorize(Policy = AuthPolicies.DonorOnly)]
+@inject DonorService DonorService
+
+<PageTitle>Donor dashboard - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-6xl space-y-8 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Volunteer donor</p>
+            <h1 class="mt-1">Donor dashboard</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Manage your availability, check 56-day eligibility, and view anonymized matched blood requests.
+            </p>
+        </div>
+
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/donor/profile">
+            Edit profile &amp; screening
+        </AppButton>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <AppAlert Variant="AlertVariant.Danger">@_error</AppAlert>
+    }
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading your donor dashboard...</span>
+            </div>
+        </AppCard>
+    }
+    else if (_profile is null)
+    {
+        <AppCard Offset="true"
+                 Title="Complete your donor profile"
+                 Subtitle="Tell us your blood type, preferred area, and self-screening status to start receiving compatible alerts.">
+            <p class="text-sm text-ink-soft">
+                All donor alerts are anonymized—you will only see the hospital name, city, blood component, and urgency.
+            </p>
+            <div class="mt-6">
+                <AppButton Href="/donor/profile">Set up donor profile</AppButton>
+            </div>
+        </AppCard>
+    }
+    else
+    {
+        var eligibility = DonorEligibilityStatus.Evaluate(_profile);
+
+        <div class="grid gap-6 md:grid-cols-3">
+            <AppCard Offset="true" Title="Availability">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <AppBadge Variant="@(_profile.IsAvailable ? BadgeVariant.Success : BadgeVariant.Neutral)" Dot="true">
+                            @(_profile.IsAvailable ? "Available for matching" : "Paused")
+                        </AppBadge>
+                        <span class="font-heading text-xl font-extrabold text-brand-600">@_profile.BloodType</span>
+                    </div>
+
+                    <p class="text-xs text-ink-soft">
+                        Preferred area: <strong class="text-ink">@_profile.PreferredCity, @_profile.PreferredProvince</strong> (@_profile.SearchRadiusKm km)
+                    </p>
+
+                    <AppButton Variant="@(_profile.IsAvailable ? ButtonVariant.Outline : ButtonVariant.Primary)"
+                               Size="ButtonSize.Small"
+                               FullWidth="true"
+                               Loading="_toggling"
+                               OnClick="ToggleAvailabilityAsync">
+                        @(_profile.IsAvailable ? "Pause availability" : "Mark myself available")
+                    </AppButton>
+                </div>
+            </AppCard>
+
+            <AppCard Title="56-day eligibility status">
+                <div class="space-y-3">
+                    @if (eligibility.Is56DayEligible)
+                    {
+                        <AppBadge Variant="BadgeVariant.Success" Dot="true">Eligible now (56-day rule)</AppBadge>
+                        <p class="text-sm text-ink-soft">
+                            @if (_profile.LastDonationDate is null)
+                            {
+                                <span>No prior donation recorded. Eligible whenever you pass hospital screening.</span>
+                            }
+                            else
+                            {
+                                <span>Last donated on <strong class="text-ink">@_profile.LastDonationDate.Value.ToString("MMM d, yyyy")</strong> (56+ days ago).</span>
+                            }
+                        </p>
+                    }
+                    else
+                    {
+                        <AppBadge Variant="BadgeVariant.Warning" Dot="true">Cooldown: @eligibility.DaysRemaining day(s) left</AppBadge>
+                        <p class="text-sm text-ink-soft">
+                            Next eligible date:
+                            <strong class="text-ink">@eligibility.NextEligibleDate?.ToString("MMM d, yyyy")</strong>
+                            (56 days after @_profile.LastDonationDate?.ToString("MMM d, yyyy")).
+                        </p>
+                    }
+                </div>
+            </AppCard>
+
+            <AppCard Title="Self-screening">
+                <div class="space-y-3">
+                    <div class="flex flex-wrap gap-2">
+                        <AppBadge Variant="@(eligibility.WeightOk ? BadgeVariant.Success : BadgeVariant.Warning)">
+                            @(eligibility.WeightOk ? "Weight ≥ 50 kg" : "Weight unconfirmed")
+                        </AppBadge>
+                        <AppBadge Variant="@(eligibility.MedicalDeclaration ? BadgeVariant.Success : BadgeVariant.Warning)">
+                            @(eligibility.MedicalDeclaration ? "Self-screen passed" : "Self-screen incomplete")
+                        </AppBadge>
+                    </div>
+                    <p class="text-xs text-ink-soft">
+                        The hospital blood bank always makes the final medical eligibility decision before donation.
+                    </p>
+                </div>
+            </AppCard>
+        </div>
+
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="!text-xl">Incoming anonymous requests</h2>
+                    <p class="text-xs text-ink-soft">Compatible verified requests matched to your profile. Patient identities are hidden.</p>
+                </div>
+                <AppBadge Variant="BadgeVariant.Brand">@IncomingMatches.Count() active</AppBadge>
+            </div>
+
+            @if (!IncomingMatches.Any())
+            {
+                <AppCard>
+                    <p class="text-sm text-ink-soft">
+                        No incoming matched blood requests right now. When a verified hospital request matches your blood type (@_profile.BloodType) and location, it will appear here.
+                    </p>
+                </AppCard>
+            }
+            else
+            {
+                <div class="grid gap-4">
+                    @foreach (var item in IncomingMatches)
+                    {
+                        <AppCard>
+                            <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                                <div class="space-y-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-mono text-xs font-bold uppercase tracking-wider text-brand-600">@item.PublicRef</span>
+                                        <AppBadge Variant="@MatchStatusVariant(item.MatchStatus)" Dot="true">@FormatMatchStatus(item.MatchStatus)</AppBadge>
+                                        <AppBadge Variant="@UrgencyVariant(item.Urgency)">@BloodRequestLabels.FormatUrgency(item.Urgency)</AppBadge>
+                                    </div>
+
+                                    <h3 class="!text-lg">
+                                        <span class="text-brand-600">@item.BloodTypeNeeded</span>
+                                        &middot; @BloodRequestLabels.FormatComponent(item.Component)
+                                        <span class="text-sm font-medium text-ink-soft">(@item.UnitsFulfilled / @item.UnitsNeeded units fulfilled)</span>
+                                    </h3>
+
+                                    <p class="text-sm text-ink-soft">
+                                        <strong class="text-ink">@item.HospitalName</strong> &middot; @item.City, @item.Province
+                                        &middot; Needed by <strong class="text-ink">@item.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</strong>
+                                    </p>
+                                </div>
+
+                                <div class="text-xs text-ink-soft md:text-right">
+                                    <p>Notified @item.NotifiedAt.ToLocalTime().ToString("MMM d, h:mm tt")</p>
+                                </div>
+                            </div>
+                        </AppCard>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="!text-xl">Recent donation &amp; match history</h2>
+                <a class="link text-sm" href="/donor/history">View full history &rarr;</a>
+            </div>
+
+            @if (!PastMatches.Any())
+            {
+                <AppCard>
+                    <p class="text-sm text-ink-soft">
+                        No past donation matches recorded yet.
+                        @if (_profile.LastDonationDate is not null)
+                        {
+                            <span>Your last self-reported donation date was <strong>@_profile.LastDonationDate.Value.ToString("MMM d, yyyy")</strong>.</span>
+                        }
+                    </p>
+                </AppCard>
+            }
+            else
+            {
+                <div class="grid gap-3">
+                    @foreach (var item in PastMatches.Take(5))
+                    {
+                        <AppCard>
+                            <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+                                <div>
+                                    <span class="font-mono text-xs font-bold text-brand-600">@item.PublicRef</span>
+                                    <span class="mx-2 font-semibold text-ink">@item.HospitalName (@item.City)</span>
+                                    <span class="text-ink-soft">@item.BloodTypeNeeded &middot; @BloodRequestLabels.FormatComponent(item.Component)</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <AppBadge Variant="@MatchStatusVariant(item.MatchStatus)">@FormatMatchStatus(item.MatchStatus)</AppBadge>
+                                    <span class="text-xs text-ink-soft">@item.NotifiedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
+                                </div>
+                            </div>
+                        </AppCard>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private DonorProfileModel? _profile;
+    private IReadOnlyList<DonorMatchedRequestViewModel> _matches = [];
+
+    private bool _loading = true;
+    private bool _toggling;
+    private string? _error;
+
+    private IEnumerable<DonorMatchedRequestViewModel> IncomingMatches => _matches.Where(m =>
+        m.MatchStatus is "notified" or "accepted"
+        && m.RequestStatus is "approved" or "matching");
+
+    private IEnumerable<DonorMatchedRequestViewModel> PastMatches => _matches.Where(m =>
+        !(m.MatchStatus is "notified" or "accepted" && m.RequestStatus is "approved" or "matching"));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        var (profile, profErr) = await DonorService.GetMyProfileAsync();
+        _profile = profile;
+        _error = profErr;
+
+        if (_profile is not null)
+        {
+            var (matches, matchErr) = await DonorService.GetMatchedRequestsAsync();
+            _matches = matches;
+            _error ??= matchErr;
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task ToggleAvailabilityAsync()
+    {
+        if (_profile is null)
+        {
+            return;
+        }
+
+        _toggling = true;
+        _error = null;
+
+        try
+        {
+            var res = await DonorService.SetAvailabilityAsync(!_profile.IsAvailable);
+            if (!res.Succeeded)
+            {
+                _error = res.ErrorMessage;
+                return;
+            }
+
+            _profile = res.Profile;
+        }
+        finally
+        {
+            _toggling = false;
+        }
+    }
+
+    private static string FormatMatchStatus(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "notified" => "Notified",
+        "accepted" => "Accepted",
+        "declined" => "Declined",
+        "fulfilled" => "Fulfilled",
+        "expired" => "Expired",
+        _ => raw ?? "Notified"
+    };
+
+    private static BadgeVariant MatchStatusVariant(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "fulfilled" => BadgeVariant.Success,
+        "accepted" => BadgeVariant.Info,
+        "notified" => BadgeVariant.Brand,
+        "declined" => BadgeVariant.Neutral,
+        _ => BadgeVariant.Warning
+    };
+
+    private static BadgeVariant UrgencyVariant(string? urgency) => urgency?.Trim().ToLowerInvariant() switch
+    {
+        "critical" => BadgeVariant.Danger,
+        "urgent" => BadgeVariant.Warning,
+        _ => BadgeVariant.Neutral
+    };
+}
