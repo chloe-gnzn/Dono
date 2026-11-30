@@ -1,17 +1,19 @@
+@implements IDisposable
 @inject AuthService AuthService
+@inject AppLocalizationService L
 @inject NavigationManager Nav
 
 <header class="sticky top-0 z-40 border-b border-ink/10 bg-white/95 backdrop-blur">
     <nav class="mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-3" aria-label="Main">
         <BrandLogo />
 
-        <ul class="hidden items-center gap-7 md:flex">
+        <ul class="hidden items-center gap-6 md:flex">
             <li>
                 <NavLink href="/"
                          Match="NavLinkMatch.All"
                          class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                          ActiveClass="!font-bold !text-brand-600">
-                    Home
+                    @L["NavHome"]
                 </NavLink>
             </li>
 
@@ -21,21 +23,21 @@
                         <NavLink href="/#how-it-works"
                                  class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                                  ActiveClass="!font-bold !text-brand-600">
-                            How it works
+                            @L["NavHowItWorks"]
                         </NavLink>
                     </li>
                     <li>
                         <NavLink href="/about"
                                  class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                                  ActiveClass="!font-bold !text-brand-600">
-                            About
+                            @L["NavAbout"]
                         </NavLink>
                     </li>
                     <li>
                         <NavLink href="/faq"
                                  class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                                  ActiveClass="!font-bold !text-brand-600">
-                            FAQ
+                            @L["NavFaq"]
                         </NavLink>
                     </li>
                 </NotAuthorized>
@@ -46,14 +48,14 @@
                     <NavLink href="/requester"
                              class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                              ActiveClass="!font-bold !text-brand-600">
-                        My requests
+                        @L["NavMyRequests"]
                     </NavLink>
                 </li>
                 <li>
                     <NavLink href="/requester/new"
                              class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                              ActiveClass="!font-bold !text-brand-600">
-                        New request
+                        @L["NavNewRequest"]
                     </NavLink>
                 </li>
             </AuthorizeView>
@@ -63,14 +65,14 @@
                     <NavLink href="/donor"
                              class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                              ActiveClass="!font-bold !text-brand-600">
-                        Dashboard
+                        @L["NavDashboard"]
                     </NavLink>
                 </li>
                 <li>
                     <NavLink href="/donor/history"
                              class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                              ActiveClass="!font-bold !text-brand-600">
-                        Donation history
+                        @L["NavDonationHistory"]
                     </NavLink>
                 </li>
             </AuthorizeView>
@@ -80,7 +82,7 @@
                     <NavLink href="/moderator"
                              class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                              ActiveClass="!font-bold !text-brand-600">
-                        Review queue
+                        @L["NavReviewQueue"]
                     </NavLink>
                 </li>
             </AuthorizeView>
@@ -90,32 +92,52 @@
                     <NavLink href="/admin/moderators"
                              class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
                              ActiveClass="!font-bold !text-brand-600">
-                        Moderators
+                        @L["NavModerators"]
+                    </NavLink>
+                </li>
+                <li>
+                    <NavLink href="/admin/audit-log"
+                             class="text-sm font-medium text-ink-soft transition-colors hover:text-brand-600"
+                             ActiveClass="!font-bold !text-brand-600">
+                        @L["NavAuditLog"]
                     </NavLink>
                 </li>
             </AuthorizeView>
         </ul>
 
         <div class="hidden items-center gap-3 md:flex">
+            <button type="button"
+                    class="rounded-full border border-ink/15 px-2.5 py-1 text-xs font-bold text-ink-soft hover:border-brand-600 hover:text-brand-600"
+                    aria-label="Switch language between English and Filipino"
+                    title="Switch language (EN / FIL)"
+                    @onclick="L.ToggleLanguage">
+                @L.CurrentCode
+            </button>
+
             <AuthorizeView>
                 <Authorized>
+                    <NavLink href="/account/privacy"
+                             class="text-xs font-semibold text-ink-soft hover:text-brand-600"
+                             ActiveClass="!text-brand-600 !underline">
+                        @L["NavPrivacyData"]
+                    </NavLink>
                     @if (!string.IsNullOrWhiteSpace(context.User.Identity?.Name))
                     {
                         <span class="text-sm font-medium text-ink-soft">@context.User.Identity.Name</span>
                     }
                     <AppBadge Variant="BadgeVariant.Brand">@AuthPolicies.GetRole(context.User)</AppBadge>
-                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="LogOutAsync">Log out</AppButton>
+                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="LogOutAsync">@L["NavLogout"]</AppButton>
                 </Authorized>
                 <NotAuthorized>
-                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/login">Log in</AppButton>
-                    <AppButton Size="ButtonSize.Small" Href="/start">Get started</AppButton>
+                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/login">@L["NavLogin"]</AppButton>
+                    <AppButton Size="ButtonSize.Small" Href="/start">@L["NavGetStarted"]</AppButton>
                 </NotAuthorized>
             </AuthorizeView>
         </div>
 
         <button type="button"
                 class="-mr-2 rounded-lg p-2 text-ink hover:bg-ink/5 md:hidden"
-                aria-label="Toggle menu"
+                aria-label="Toggle navigation menu"
                 aria-expanded="@(_menuOpen ? "true" : "false")"
                 aria-controls="mobile-menu"
                 @onclick="() => _menuOpen = !_menuOpen">
@@ -142,7 +164,7 @@
                              class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                              ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                              @onclick="CloseMenu">
-                        Home
+                        @L["NavHome"]
                     </NavLink>
                 </li>
 
@@ -153,7 +175,7 @@
                                      class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                      ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                      @onclick="CloseMenu">
-                                How it works
+                                @L["NavHowItWorks"]
                             </NavLink>
                         </li>
                         <li>
@@ -161,7 +183,7 @@
                                      class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                      ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                      @onclick="CloseMenu">
-                                About
+                                @L["NavAbout"]
                             </NavLink>
                         </li>
                         <li>
@@ -169,7 +191,7 @@
                                      class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                      ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                      @onclick="CloseMenu">
-                                FAQ
+                                @L["NavFaq"]
                             </NavLink>
                         </li>
                     </NotAuthorized>
@@ -181,7 +203,7 @@
                                  class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                  ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                  @onclick="CloseMenu">
-                            My requests
+                            @L["NavMyRequests"]
                         </NavLink>
                     </li>
                     <li>
@@ -189,7 +211,7 @@
                                  class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                  ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                  @onclick="CloseMenu">
-                            New request
+                            @L["NavNewRequest"]
                         </NavLink>
                     </li>
                 </AuthorizeView>
@@ -200,7 +222,7 @@
                                  class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                  ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                  @onclick="CloseMenu">
-                            Dashboard
+                            @L["NavDashboard"]
                         </NavLink>
                     </li>
                     <li>
@@ -208,7 +230,7 @@
                                  class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                  ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                  @onclick="CloseMenu">
-                            Donation history
+                            @L["NavDonationHistory"]
                         </NavLink>
                     </li>
                 </AuthorizeView>
@@ -219,7 +241,7 @@
                                  class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                  ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                  @onclick="CloseMenu">
-                            Review queue
+                            @L["NavReviewQueue"]
                         </NavLink>
                     </li>
                 </AuthorizeView>
@@ -230,22 +252,46 @@
                                  class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
                                  ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
                                  @onclick="CloseMenu">
-                            Moderators
+                            @L["NavModerators"]
                         </NavLink>
                     </li>
+                    <li>
+                        <NavLink href="/admin/audit-log"
+                                 class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
+                                 ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
+                                 @onclick="CloseMenu">
+                            @L["NavAuditLog"]
+                        </NavLink>
+                    </li>
+                </AuthorizeView>
+
+                <AuthorizeView>
+                    <Authorized>
+                        <li>
+                            <NavLink href="/account/privacy"
+                                     class="block rounded-lg px-3 py-2.5 text-base font-medium text-ink hover:bg-brand-50"
+                                     ActiveClass="!bg-brand-50 !font-bold !text-brand-600"
+                                     @onclick="CloseMenu">
+                                @L["NavPrivacyData"]
+                            </NavLink>
+                        </li>
+                    </Authorized>
                 </AuthorizeView>
             </ul>
 
             <div class="mt-4 flex flex-col gap-3">
+                <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="L.ToggleLanguage">
+                    Language: @L.CurrentCode
+                </AppButton>
                 <AuthorizeView>
                     <Authorized>
                         <AppButton Variant="ButtonVariant.Outline" FullWidth="true" OnClick="LogOutAsync">
-                            Log out (@AuthPolicies.GetRole(context.User))
+                            @L["NavLogout"] (@AuthPolicies.GetRole(context.User))
                         </AppButton>
                     </Authorized>
                     <NotAuthorized>
-                        <AppButton FullWidth="true" Href="/start">Get started</AppButton>
-                        <AppButton Variant="ButtonVariant.Outline" FullWidth="true" Href="/login">Log in</AppButton>
+                        <AppButton FullWidth="true" Href="/start">@L["NavGetStarted"]</AppButton>
+                        <AppButton Variant="ButtonVariant.Outline" FullWidth="true" Href="/login">@L["NavLogin"]</AppButton>
                     </NotAuthorized>
                 </AuthorizeView>
             </div>
@@ -256,6 +302,10 @@
 @code {
     private bool _menuOpen;
 
+    protected override void OnInitialized() => L.OnLanguageChanged += HandleLanguageChanged;
+
+    private void HandleLanguageChanged() => InvokeAsync(StateHasChanged);
+
     private void CloseMenu() => _menuOpen = false;
 
     private async Task LogOutAsync()
@@ -264,4 +314,6 @@
         await AuthService.LogoutAsync();
         Nav.NavigateTo("/");
     }
+
+    public void Dispose() => L.OnLanguageChanged -= HandleLanguageChanged;
 }

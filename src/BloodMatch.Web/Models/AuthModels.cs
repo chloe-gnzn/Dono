@@ -74,6 +74,8 @@ public sealed class RegisterInput : IValidatableObject
     [Required(ErrorMessage = "Please confirm your password.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
+    public string? TurnstileToken { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Role is not (UserRole.Requester or UserRole.Donor))

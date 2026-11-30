@@ -1,4 +1,7 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Nav
+@inject AppLocalizationService L
 
 <a href="#main"
    class="sr-only z-50 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-600 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
@@ -8,15 +11,59 @@
 <div class="flex min-h-screen flex-col">
     <Navbar />
 
-    <main id="main" class="flex-1">
-        @Body
+    <main id="main" class="flex-1" tabindex="-1">
+        <ErrorBoundary @ref="_errorBoundary">
+            <ChildContent>
+                @Body
+            </ChildContent>
+            <ErrorContent Context="ex">
+                <div class="mx-auto max-w-2xl px-4 py-12" role="alert" aria-live="assertive">
+                    <AppCard Offset="true" Title="Something went wrong">
+                        <div class="space-y-4">
+                            <AppAlert Variant="AlertVariant.Danger" Title="Unexpected application error">
+                                An unexpected error interrupted this page. Your session is safe, and our server logs have recorded the incident without exposing patient details.
+                            </AppAlert>
+                            <div class="flex flex-wrap gap-3">
+                                <AppButton OnClick="RecoverAsync">Try again</AppButton>
+                                <AppButton Variant="ButtonVariant.Outline" Href="/">Back to home</AppButton>
+                            </div>
+                        </div>
+                    </AppCard>
+                </div>
+            </ErrorContent>
+        </ErrorBoundary>
     </main>
 
     <Footer />
 </div>
 
-<div id="blazor-error-ui">
+<div id="blazor-error-ui" role="alert">
     An unhandled error has occurred.
     <a href="" class="reload">Reload</a>
     <span class="dismiss">&times;</span>
 </div>
+
+@code {
+    private ErrorBoundary? _errorBoundary;
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += HandleLocationChanged;
+        L.OnLanguageChanged += HandleLanguageChanged;
+    }
+
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _errorBoundary?.Recover();
+    }
+
+    private void HandleLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    private void RecoverAsync() => _errorBoundary?.Recover();
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= HandleLocationChanged;
+        L.OnLanguageChanged -= HandleLanguageChanged;
+    }
+}

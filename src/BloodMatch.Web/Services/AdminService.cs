@@ -108,4 +108,35 @@ public sealed class AdminService(
             return false;
         }
     }
+
+    public async Task<(AuditLogResponse? Data, string? Error)> GetAuditLogAsync(
+        string? actionFilter = null,
+        string? entityFilter = null,
+        int limit = 50,
+        int offset = 0)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("admin_get_audit_log", new
+            {
+                p_action = string.IsNullOrWhiteSpace(actionFilter) ? null : actionFilter.Trim(),
+                p_entity = string.IsNullOrWhiteSpace(entityFilter) ? null : entityFilter.Trim(),
+                p_limit = limit,
+                p_offset = offset
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return (new AuditLogResponse(), null);
+            }
+
+            var parsed = JsonSerializer.Deserialize<AuditLogResponse>(resp.Content);
+            return (parsed ?? new AuditLogResponse(), null);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to load audit_log.");
+            return (null, "Unable to load audit logs. Ensure Phase 8 migration is applied.");
+        }
+    }
 }

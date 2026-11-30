@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EmergencyBadge" xml:space="preserve"><value>Medical emergency?</value></data>
+  <data name="EmergencyNotice" xml:space="preserve"><value>In emergencies, go directly to the hospital or call your local emergency number immediately. BloodMatch is a volunteer coordination portal, not an emergency service.</value></data>
+  <data name="HeroEyebrow" xml:space="preserve"><value>100% Non-commercial · RA 7719 Aligned</value></data>
+  <data name="HeroTitlePrefix" xml:space="preserve"><value>Connecting families with</value></data>
+  <data name="HeroTitleHighlight" xml:space="preserve"><value>volunteer blood donors</value></data>
+  <data name="HeroSubtitle" xml:space="preserve"><value>Post a hospital-verified blood request or sign up as a volunteer donor. Patient identities are kept strictly private, and trusted moderators verify every request before donors are alerted.</value></data>
+  <data name="CtaNeedBlood" xml:space="preserve"><value>I need blood</value></data>
+  <data name="CtaDonateBlood" xml:space="preserve"><value>I want to donate</value></data>
+  <data name="NavHome" xml:space="preserve"><value>Home</value></data>
+  <data name="NavHowItWorks" xml:space="preserve"><value>How it works</value></data>
+  <data name="NavAbout" xml:space="preserve"><value>About</value></data>
+  <data name="NavFaq" xml:space="preserve"><value>FAQ</value></data>
+  <data name="NavMyRequests" xml:space="preserve"><value>My requests</value></data>
+  <data name="NavNewRequest" xml:space="preserve"><value>New request</value></data>
+  <data name="NavDashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="NavDonationHistory" xml:space="preserve"><value>Donation history</value></data>
+  <data name="NavReviewQueue" xml:space="preserve"><value>Review queue</value></data>
+  <data name="NavModerators" xml:space="preserve"><value>Moderators</value></data>
+  <data name="NavAuditLog" xml:space="preserve"><value>Audit log</value></data>
+  <data name="NavPrivacyData" xml:space="preserve"><value>My data</value></data>
+  <data name="NavLogin" xml:space="preserve"><value>Log in</value></data>
+  <data name="NavGetStarted" xml:space="preserve"><value>Get started</value></data>
+  <data name="NavLogout" xml:space="preserve"><value>Log out</value></data>
+  <data name="HowEyebrow" xml:space="preserve"><value>How it works</value></data>
+  <data name="HowHeading" xml:space="preserve"><value>Three safe steps from request to donation</value></data>
+  <data name="FooterNonCommercialTitle" xml:space="preserve"><value>100% non-commercial</value></data>
+  <data name="FooterNonCommercialBody" xml:space="preserve"><value>Blood is never bought or sold here. BloodMatch only connects families with volunteer donors.</value></data>
+  <data name="FooterPrivacyTitle" xml:space="preserve"><value>Privacy first</value></data>
+  <data name="FooterPrivacyBody" xml:space="preserve"><value>Patient identities are never shown to donors. Every request is checked by a moderator.</value></data>
+  <data name="FooterEmergencyTitle" xml:space="preserve"><value>In an emergency</value></data>
+  <data name="FooterEmergencyBody" xml:space="preserve"><value>BloodMatch is not an emergency service. Go straight to the hospital or call your local emergency number.</value></data>
+</root>

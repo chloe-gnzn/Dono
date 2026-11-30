@@ -1,6 +1,9 @@
+@inject IJSRuntime JS
+
 @if (IsOpen)
 {
-    <div class="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
+    <div id="@_dialogId"
+         class="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
          role="dialog"
          aria-modal="true"
          aria-labelledby="@_titleId"
@@ -30,7 +33,9 @@
 }
 
 @code {
+    private readonly string _dialogId = $"modal-{Guid.NewGuid():N}";
     private readonly string _titleId = $"modal-title-{Guid.NewGuid():N}";
+    private bool _wasOpen;
 
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
@@ -39,10 +44,34 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? FooterContent { get; set; }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            try
+            {
+                await JS.InvokeVoidAsync("bloodMatchA11y.focusDialog", _dialogId);
+            }
+            catch
+            {
+            }
+        }
+        else if (!IsOpen)
+        {
+            _wasOpen = false;
+        }
+    }
+
     public Task CloseAsync() => IsOpenChanged.InvokeAsync(false);
 
     private Task BackdropClick() => CloseOnBackdrop ? CloseAsync() : Task.CompletedTask;
 
-    private Task HandleKeyDown(KeyboardEventArgs e) =>
-        e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            await CloseAsync();
+        }
+    }
 }

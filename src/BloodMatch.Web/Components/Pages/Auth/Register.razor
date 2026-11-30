@@ -1,7 +1,11 @@
 @page "/register"
+@using BloodMatch.Web.Services.Security
+@implements IAsyncDisposable
 @inject AuthService AuthService
 @inject ConsentService ConsentService
+@inject TurnstileVerificationService Turnstile
 @inject RoleRedirectService RoleRedirect
+@inject IJSRuntime JS
 @inject NavigationManager Nav
 
 <PageTitle>Create account - BloodMatch</PageTitle>
@@ -99,6 +103,14 @@
                         </FormField>
                     </div>
 
+                    @if (Turnstile.IsEnabled)
+                    {
+                        <div class="rounded-xl border border-ink/10 bg-aqua-50/40 p-4">
+                            <p class="mb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">Human verification</p>
+                            <div id="@_turnstileElementId"></div>
+                        </div>
+                    }
+
                     <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
                         <p class="text-sm text-ink-soft">
                             Already have an account? <a class="link" href="/login">Log in</a>
@@ -119,6 +131,9 @@
     public string? RoleParam { get; set; }
 
     private readonly RegisterInput _model = new();
+    private readonly string _turnstileElementId = $"turnstile-{Guid.NewGuid():N}";
+    private DotNetObjectReference<Register>? _dotNetRef;
+    private bool _turnstileRendered;
     private bool _checkingConsent = true;
     private bool _hasConsent;
     private bool _submitting;
@@ -137,25 +152,50 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        if (firstRender)
         {
+            _hasConsent = await ConsentService.HasAcceptedRequiredConsentsAsync(_model.Role);
+
+            if (!_hasConsent && string.IsNullOrWhiteSpace(RoleParam))
+            {
+                var pending = await ConsentService.GetPendingConsentAsync();
+                if (pending is not null && await ConsentService.HasAcceptedRequiredConsentsAsync(pending.Role))
+                {
+                    _model.Role = pending.Role;
+                    _hasConsent = true;
+                }
+            }
+
+            _checkingConsent = false;
+            StateHasChanged();
             return;
         }
 
-        _hasConsent = await ConsentService.HasAcceptedRequiredConsentsAsync(_model.Role);
-
-        if (!_hasConsent && string.IsNullOrWhiteSpace(RoleParam))
+        if (_hasConsent && !_confirmedPending && Turnstile.IsEnabled && !_turnstileRendered)
         {
-            var pending = await ConsentService.GetPendingConsentAsync();
-            if (pending is not null && await ConsentService.HasAcceptedRequiredConsentsAsync(pending.Role))
+            _turnstileRendered = true;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            try
             {
-                _model.Role = pending.Role;
-                _hasConsent = true;
+                await JS.InvokeVoidAsync("bloodMatchTurnstile.render", _turnstileElementId, Turnstile.SiteKey, _dotNetRef);
+            }
+            catch
+            {
+                _turnstileRendered = false;
             }
         }
+    }
 
-        _checkingConsent = false;
-        StateHasChanged();
+    [JSInvokable]
+    public void OnTurnstileVerified(string token)
+    {
+        _model.TurnstileToken = token;
+    }
+
+    [JSInvokable]
+    public void OnTurnstileExpired()
+    {
+        _model.TurnstileToken = null;
     }
 
     private async Task SubmitAsync()
@@ -171,6 +211,11 @@
             if (!result.Succeeded)
             {
                 _error = result.ErrorMessage;
+                if (Turnstile.IsEnabled)
+                {
+                    _model.TurnstileToken = null;
+                    try { await JS.InvokeVoidAsync("bloodMatchTurnstile.reset", _turnstileElementId); } catch { }
+                }
                 return;
             }
 
@@ -186,5 +231,14 @@
         {
             _submitting = false;
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_turnstileRendered)
+        {
+            try { await JS.InvokeVoidAsync("bloodMatchTurnstile.dispose", _turnstileElementId); } catch { }
+        }
+        _dotNetRef?.Dispose();
     }
 }

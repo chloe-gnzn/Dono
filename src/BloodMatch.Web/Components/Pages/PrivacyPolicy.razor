@@ -1,0 +1,39 @@
+@page "/privacy"
+
+<PageTitle>Privacy notice - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
+    <header>
+        <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Philippine Data Privacy Act (RA 10173)</p>
+        <h1 class="mt-1">Privacy &amp; data protection</h1>
+        <p class="mt-1 text-sm text-ink-soft">
+            How BloodMatch minimizes, protects, retains, and lets you export or delete your personal data.
+        </p>
+    </header>
+
+    <AppCard Offset="true" Title="Strict separation of patient details">
+        <div class="space-y-3 text-sm text-ink-soft">
+            <p>
+                Patient names, contact numbers, and hospital ward/room numbers are stored separately in a protected database table (`request_private`) accessible only to the requesting family and verified moderators.
+            </p>
+            <p>
+                Matched donors never see patient names or requester contact information—only the hospital name, city, blood type/component needed, urgency, and public reference code.
+            </p>
+        </div>
+    </AppCard>
+
+    <AppCard Title="Automatic document &amp; patient data retention">
+        <p class="text-sm text-ink-soft">
+            Hospital blood request forms and private patient records are purged automatically after the retention period following request closure (`fulfilled`, `denied`, `expired`, or `cancelled`).
+        </p>
+    </AppCard>
+
+    <AppCard Title="Your rights: export &amp; deletion">
+        <div class="space-y-4 text-sm text-ink-soft">
+            <p>
+                Signed-in users can download a complete JSON copy of their stored data or permanently delete their account at any time.
+            </p>
+            <AppButton Href="/account/privacy">Open my privacy controls</AppButton>
+        </div>
+    </AppCard>
+</div>

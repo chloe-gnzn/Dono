@@ -1,5 +1,7 @@
 @page "/"
 @page "/faq"
+@implements IDisposable
+@inject AppLocalizationService L
 
 <PageTitle>BloodMatch — Non-commercial blood matching portal</PageTitle>
 
@@ -7,8 +9,8 @@
     <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 text-sm" role="alert">
         <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-white text-xs font-extrabold text-brand-700" aria-hidden="true">!</span>
         <p class="font-medium">
-            <strong class="font-bold uppercase tracking-wide">Medical emergency?</strong>
-            In emergencies, go directly to the hospital or call your local emergency number immediately. BloodMatch is a volunteer coordination portal, not an emergency service.
+            <strong class="font-bold uppercase tracking-wide">@L["EmergencyBadge"]</strong>
+            @L["EmergencyNotice"]
         </p>
     </div>
 </div>
@@ -18,18 +20,18 @@
         <div class="grid items-center gap-10 p-8 md:grid-cols-2 md:p-14">
             <div>
                 <p class="text-xs font-bold uppercase tracking-widest text-brand-600">
-                    100% Non-commercial &middot; RA 7719 Aligned
+                    @L["HeroEyebrow"]
                 </p>
                 <h1 class="mt-3">
-                    Connecting families with <span class="text-brand-600">volunteer blood donors</span>
+                    @L["HeroTitlePrefix"] <span class="text-brand-600">@L["HeroTitleHighlight"]</span>
                 </h1>
                 <p class="mt-5 max-w-lg text-ink-soft">
-                    Post a hospital-verified blood request or sign up as a volunteer donor. Patient identities are kept strictly private, and trusted moderators verify every request before donors are alerted.
+                    @L["HeroSubtitle"]
                 </p>
 
                 <div class="mt-8 flex flex-wrap gap-3">
-                    <AppButton Size="ButtonSize.Large" Href="/start/requester">I need blood</AppButton>
-                    <AppButton Size="ButtonSize.Large" Variant="ButtonVariant.Outline" Href="/start/donor">I want to donate</AppButton>
+                    <AppButton Size="ButtonSize.Large" Href="/start/requester">@L["CtaNeedBlood"]</AppButton>
+                    <AppButton Size="ButtonSize.Large" Variant="ButtonVariant.Outline" Href="/start/donor">@L["CtaDonateBlood"]</AppButton>
                 </div>
 
                 <p class="mt-4 text-xs text-ink-soft">
@@ -55,8 +57,8 @@
 
     <section id="how-it-works" aria-labelledby="how-heading">
         <div class="mx-auto max-w-2xl text-center">
-            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">How it works</p>
-            <h2 id="how-heading" class="mt-2">Three safe steps from request to donation</h2>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">@L["HowEyebrow"]</p>
+            <h2 id="how-heading" class="mt-2">@L["HowHeading"]</h2>
             <p class="mt-3 text-ink-soft">
                 Designed as a secure intermediary so families get verified help without exposing sensitive patient information.
             </p>
@@ -198,4 +200,10 @@
 
     private void ToggleFaq(int index) =>
         _openFaq = _openFaq == index ? null : index;
+
+    protected override void OnInitialized() => L.OnLanguageChanged += HandleLanguageChanged;
+
+    private void HandleLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => L.OnLanguageChanged -= HandleLanguageChanged;
 }

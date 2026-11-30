@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EmergencyBadge" xml:space="preserve"><value>May medikal na emergency?</value></data>
+  <data name="EmergencyNotice" xml:space="preserve"><value>Sa mga emergency, pumunta agad sa ospital o tumawag sa lokal na emergency hotline. Ang BloodMatch ay isang boluntaryong koordinasyon lamang, hindi serbisyong pang-emergency.</value></data>
+  <data name="HeroEyebrow" xml:space="preserve"><value>100% Walang Bayad · Naaayon sa RA 7719</value></data>
+  <data name="HeroTitlePrefix" xml:space="preserve"><value>Pag-uugnay ng mga pamilya sa</value></data>
+  <data name="HeroTitleHighlight" xml:space="preserve"><value>boluntaryong blood donors</value></data>
+  <data name="HeroSubtitle" xml:space="preserve"><value>Mag-post ng beripikadong kahilingan sa dugo mula sa ospital o magparehistro bilang boluntaryong donor. Nananatiling pribado ang pagkakakilanlan ng pasyente at sinusuri ng moderator ang bawat kahilingan.</value></data>
+  <data name="CtaNeedBlood" xml:space="preserve"><value>Kailangan ko ng dugo</value></data>
+  <data name="CtaDonateBlood" xml:space="preserve"><value>Gusto kong mag-donate</value></data>
+  <data name="NavHome" xml:space="preserve"><value>Home</value></data>
+  <data name="NavHowItWorks" xml:space="preserve"><value>Paano ito gumagana</value></data>
+  <data name="NavAbout" xml:space="preserve"><value>Tungkol sa amin</value></data>
+  <data name="NavFaq" xml:space="preserve"><value>FAQ</value></data>
+  <data name="NavMyRequests" xml:space="preserve"><value>Mga kahilingan ko</value></data>
+  <data name="NavNewRequest" xml:space="preserve"><value>Bagong kahilingan</value></data>
+  <data name="NavDashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="NavDonationHistory" xml:space="preserve"><value>Kasaysayan ng donasyon</value></data>
+  <data name="NavReviewQueue" xml:space="preserve"><value>Pila ng pagsusuri</value></data>
+  <data name="NavModerators" xml:space="preserve"><value>Mga moderator</value></data>
+  <data name="NavAuditLog" xml:space="preserve"><value>Audit log</value></data>
+  <data name="NavPrivacyData" xml:space="preserve"><value>Datos ko</value></data>
+  <data name="NavLogin" xml:space="preserve"><value>Mag-log in</value></data>
+  <data name="NavGetStarted" xml:space="preserve"><value>Magsimula</value></data>
+  <data name="NavLogout" xml:space="preserve"><value>Mag-log out</value></data>
+  <data name="HowEyebrow" xml:space="preserve"><value>Paano ito gumagana</value></data>
+  <data name="HowHeading" xml:space="preserve"><value>Tatlong ligtas na hakbang mula kahilingan hanggang donasyon</value></data>
+  <data name="FooterNonCommercialTitle" xml:space="preserve"><value>100% walang bayad</value></data>
+  <data name="FooterNonCommercialBody" xml:space="preserve"><value>Hindi kailanman ibinebenta o binibili ang dugo rito. Nag-uugnay lamang ang BloodMatch ng mga pamilya at boluntaryong donor.</value></data>
+  <data name="FooterPrivacyTitle" xml:space="preserve"><value>Pagkapribado muna</value></data>
+  <data name="FooterPrivacyBody" xml:space="preserve"><value>Hindi kailanman ipinapakita sa mga donor ang pagkakakilanlan ng pasyente. Sinusuri ng moderator ang bawat kahilingan.</value></data>
+  <data name="FooterEmergencyTitle" xml:space="preserve"><value>Sa panahon ng emergency</value></data>
+  <data name="FooterEmergencyBody" xml:space="preserve"><value>Ang BloodMatch ay hindi serbisyong pang-emergency. Dumiretso agad sa ospital o tumawag sa emergency number.</value></data>
+</root>

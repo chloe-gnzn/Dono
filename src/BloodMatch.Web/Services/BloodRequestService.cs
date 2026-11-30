@@ -1,6 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using BloodMatch.Web.Configuration;
 using BloodMatch.Web.Models;
+using BloodMatch.Web.Services.Security;
+using Microsoft.Extensions.Options;
 using static Supabase.Postgrest.Constants;
 
 namespace BloodMatch.Web.Services;
@@ -8,11 +11,14 @@ namespace BloodMatch.Web.Services;
 public sealed class BloodRequestService(
     Supabase.Client supabase,
     DocumentService documentService,
+    AppRateLimiter rateLimiter,
+    IOptions<SecuritySettings> securityOptions,
     ILogger<BloodRequestService> logger)
 {
     public const int MaxOpenRequestsPerUser = 3;
 
     private static readonly char[] RefAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".ToCharArray();
+    private readonly SecuritySettings _security = securityOptions.Value;
 
     public async Task<(IReadOnlyList<BloodRequestModel> Requests, string? Error)> GetMyRequestsAsync()
     {
@@ -143,6 +149,14 @@ public sealed class BloodRequestService(
         if (string.IsNullOrWhiteSpace(userId))
         {
             return new CreateRequestResult(false, ErrorMessage: "Please log in again before submitting a request.");
+        }
+
+        var maxPerHour = Math.Max(1, _security.RateLimits.RequestCreateMaxPerHour);
+        if (!rateLimiter.TryConsume($"req:create:{userId}", maxPerHour, TimeSpan.FromHours(1), out var retryAfter))
+        {
+            return new CreateRequestResult(
+                false,
+                ErrorMessage: $"Request creation limit reached for this hour. Try again in {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalMinutes))} minute(s).");
         }
 
         if (submitForVerification && (documentBytes is null || documentBytes.Length == 0 || string.IsNullOrWhiteSpace(fileName)))

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BloodMatch.Web.Configuration;
 using BloodMatch.Web.Models;
+using BloodMatch.Web.Services.Security;
 using Microsoft.Extensions.Options;
 using Supabase.Gotrue;
 using Supabase.Gotrue.Exceptions;
@@ -11,16 +12,35 @@ public sealed class AuthService(
     Supabase.Client supabase,
     SupabaseAuthenticationStateProvider authStateProvider,
     ConsentService consentService,
+    AppRateLimiter rateLimiter,
+    TurnstileVerificationService turnstile,
     IOptions<SupabaseSettings> settings,
+    IOptions<SecuritySettings> securitySettings,
     ILogger<AuthService> logger)
 {
     private readonly SupabaseSettings _settings = settings.Value;
+    private readonly SecuritySettings _security = securitySettings.Value;
 
     public async Task<AuthResult> RegisterAsync(RegisterInput input, string confirmRedirectUrl)
     {
         if (!_settings.HasClientConfig)
         {
             return new AuthResult(false, ErrorMessage: "Supabase is not configured yet.");
+        }
+
+        var maxPerMin = Math.Max(1, _security.RateLimits.AuthMaxAttemptsPerMinute);
+        var emailKey = $"auth:register:{input.Email.Trim().ToLowerInvariant()}";
+        if (!rateLimiter.TryConsume(emailKey, maxPerMin, TimeSpan.FromMinutes(1), out var retryAfter))
+        {
+            return new AuthResult(
+                false,
+                ErrorMessage: $"Too many signup attempts. Wait {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} seconds and try again.");
+        }
+
+        var captcha = await turnstile.VerifyAsync(input.TurnstileToken);
+        if (!captcha.Succeeded)
+        {
+            return new AuthResult(false, ErrorMessage: captcha.ErrorMessage ?? "Human verification failed.");
         }
 
         if (input.Role is not (UserRole.Requester or UserRole.Donor))
@@ -79,6 +99,15 @@ public sealed class AuthService(
         if (!_settings.HasClientConfig)
         {
             return new AuthResult(false, ErrorMessage: "Supabase is not configured yet.");
+        }
+
+        var maxPerMin = Math.Max(1, _security.RateLimits.AuthMaxAttemptsPerMinute);
+        var loginKey = $"auth:login:{input.Email.Trim().ToLowerInvariant()}";
+        if (!rateLimiter.TryConsume(loginKey, maxPerMin, TimeSpan.FromMinutes(1), out var retryAfter))
+        {
+            return new AuthResult(
+                false,
+                ErrorMessage: $"Too many login attempts. Try again in {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} seconds.");
         }
 
         try

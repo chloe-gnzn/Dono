@@ -1,0 +1,130 @@
+@page "/account/privacy"
+@attribute [Authorize]
+@inject AccountPrivacyService PrivacyService
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Privacy &amp; data - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
+    <header>
+        <p class="text-xs font-bold uppercase tracking-widest text-brand-600">RA 10173 Data Privacy Rights</p>
+        <h1 class="mt-1">Your personal data &amp; account</h1>
+        <p class="mt-1 text-sm text-ink-soft">
+            Download a copy of the personal data BloodMatch stores for your account, or permanently delete your account and associated records.
+        </p>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Action failed">@_error</AppAlert>
+    }
+    @if (!string.IsNullOrWhiteSpace(_success))
+    {
+        <AppAlert Variant="AlertVariant.Success" Title="Completed">@_success</AppAlert>
+    }
+
+    <AppCard Offset="true" Title="Export my personal data" Subtitle="Downloads a portable JSON copy of your profile, consents, blood requests, donor profile, and match history.">
+        <div class="space-y-4 text-sm text-ink-soft">
+            <p>
+                Under the Philippine Data Privacy Act of 2012 (RA 10173), you have the right to obtain a machine-readable copy of your personal data.
+            </p>
+            <AppButton Loading="_exporting" OnClick="ExportDataAsync">
+                @(_exporting ? "Preparing export..." : "Download JSON export")
+            </AppButton>
+        </div>
+    </AppCard>
+
+    <AppCard Title="Automatic retention policy" Subtitle="Sensitive documents and patient information are automatically deleted after closure.">
+        <p class="text-sm text-ink-soft">
+            Hospital request photos/PDFs and private patient details (`request_private`) are automatically purged after requests have been closed (fulfilled, denied, expired, or cancelled) beyond the retention window, leaving only anonymized audit counters.
+        </p>
+    </AppCard>
+
+    <AppCard Title="Delete my account" Subtitle="Permanently removes your BloodMatch profile, donor profile, consents, and active requests.">
+        <div class="space-y-4 text-sm text-ink-soft">
+            <AppAlert Variant="AlertVariant.Warning" Title="Permanent action">
+                Deleting your account cannot be undone. Uploaded hospital documents and personal profile data will be erased immediately.
+            </AppAlert>
+            <AppButton Variant="ButtonVariant.Danger" Disabled="_deleting" OnClick="() => _deleteModalOpen = true">
+                Delete my account
+            </AppButton>
+        </div>
+    </AppCard>
+</div>
+
+<Modal @bind-IsOpen="_deleteModalOpen" Title="Confirm permanent account deletion">
+    <ChildContent>
+        <p class="mb-3">
+            Type <strong>DELETE</strong> below to permanently erase your account, donor profile, and requests.
+        </p>
+        <FormField Label="Confirmation" InputId="confirm-delete-text" Required="true">
+            <input id="confirm-delete-text" type="text" class="form-input" @bind="_confirmText" placeholder="Type DELETE" />
+        </FormField>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _deleteModalOpen = false">Cancel</AppButton>
+        <AppButton Variant="ButtonVariant.Danger" Loading="_deleting" Disabled="@(!string.Equals(_confirmText?.Trim(), "DELETE", StringComparison.Ordinal))" OnClick="ConfirmDeleteAsync">
+            Permanently delete account
+        </AppButton>
+    </FooterContent>
+</Modal>
+
+@code {
+    private bool _exporting;
+    private bool _deleting;
+    private bool _deleteModalOpen;
+    private string _confirmText = string.Empty;
+    private string? _error;
+    private string? _success;
+
+    private async Task ExportDataAsync()
+    {
+        _error = null;
+        _success = null;
+        _exporting = true;
+
+        try
+        {
+            var (json, err) = await PrivacyService.ExportMyDataAsync();
+            if (err is not null || string.IsNullOrWhiteSpace(json))
+            {
+                _error = err ?? "Could not export data.";
+                return;
+            }
+
+            var fileName = $"bloodmatch-personal-data-{DateTime.UtcNow:yyyyMMdd-HHmm}.json";
+            await JS.InvokeVoidAsync("bloodMatchTurnstile.downloadTextFile", fileName, json, "application/json;charset=utf-8");
+            _success = "Personal data export downloaded.";
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        _error = null;
+        _success = null;
+        _deleting = true;
+
+        try
+        {
+            var (ok, err) = await PrivacyService.DeleteMyAccountAsync();
+            if (!ok)
+            {
+                _error = err ?? "Account deletion failed.";
+                _deleteModalOpen = false;
+                return;
+            }
+
+            _deleteModalOpen = false;
+            Nav.NavigateTo("/", forceLoad: true);
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+}
