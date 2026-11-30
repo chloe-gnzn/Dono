@@ -162,8 +162,13 @@
                                     </p>
                                 </div>
 
-                                <div class="text-xs text-ink-soft md:text-right">
-                                    <p>Notified @item.NotifiedAt.ToLocalTime().ToString("MMM d, h:mm tt")</p>
+                                <div class="flex flex-col items-start gap-2 md:items-end">
+                                    <p class="text-xs text-ink-soft">Notified @item.NotifiedAt.ToLocalTime().ToString("MMM d, h:mm tt")</p>
+                                    <AppButton Size="ButtonSize.Small"
+                                               Variant="@(item.MatchStatus == "accepted" ? ButtonVariant.Outline : ButtonVariant.Primary)"
+                                               Href="@($"/donor/requests/{item.RequestId}")">
+                                        @(item.MatchStatus == "accepted" ? "View instructions" : "View & respond")
+                                    </AppButton>
                                 </div>
                             </div>
                         </AppCard>

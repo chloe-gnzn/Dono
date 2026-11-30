@@ -2,6 +2,7 @@ using BloodMatch.Web.Auth;
 using BloodMatch.Web.Components;
 using BloodMatch.Web.Configuration;
 using BloodMatch.Web.Services;
+using BloodMatch.Web.Services.Email;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -15,8 +16,11 @@ builder.Services.AddAuthorizationCore(AuthPolicies.Configure);
 
 builder.Services.AddOptions<SupabaseSettings>()
     .BindConfiguration(SupabaseSettings.SectionName);
+builder.Services.AddOptions<EmailSettings>()
+    .BindConfiguration(EmailSettings.SectionName);
 
 builder.Services.AddHttpClient("SupabaseHealth");
+builder.Services.AddHttpClient("ResendEmail");
 
 builder.Services.AddScoped<Supabase.Client>(sp =>
 {
@@ -50,6 +54,11 @@ builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<ModerationService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<DonorService>();
+
+builder.Services.AddSingleton<IEmailSender, CompositeEmailSender>();
+builder.Services.AddSingleton<NotificationEmailTemplateBuilder>();
+builder.Services.AddHostedService<OutboxDispatcherService>();
+builder.Services.AddHostedService<MatchingEscalationService>();
 
 var app = builder.Build();
 

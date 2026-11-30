@@ -1,0 +1,226 @@
+@page "/donor/requests/{RequestId:guid}"
+@attribute [Authorize(Policy = AuthPolicies.DonorOnly)]
+@inject DonorService DonorService
+
+<PageTitle>Matched request - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/donor">
+            &larr; Back to donor dashboard
+        </AppButton>
+
+        @if (_match is not null)
+        {
+            <span class="font-mono text-xs font-bold uppercase tracking-wider text-brand-600">
+                @_match.PublicRef
+            </span>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading anonymized request details...</span>
+            </div>
+        </AppCard>
+    }
+    else if (!string.IsNullOrWhiteSpace(_error) || _match is null)
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Request unavailable">
+            @(_error ?? "Could not load this matched request.")
+        </AppAlert>
+    }
+    else
+    {
+        var isNotified = string.Equals(_match.MatchStatus, "notified", StringComparison.OrdinalIgnoreCase);
+        var isAccepted = string.Equals(_match.MatchStatus, "accepted", StringComparison.OrdinalIgnoreCase);
+        var isFulfilled = string.Equals(_match.MatchStatus, "fulfilled", StringComparison.OrdinalIgnoreCase);
+        var isRequestOpen = _match.RequestStatus is "approved" or "matching";
+
+        <AppCard Offset="true">
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs font-bold uppercase tracking-wider text-brand-600">@_match.PublicRef</span>
+                    <AppBadge Variant="@MatchStatusVariant(_match.MatchStatus)" Dot="true">@FormatMatchStatus(_match.MatchStatus)</AppBadge>
+                    <AppBadge Variant="@UrgencyVariant(_match.Urgency)">@BloodRequestLabels.FormatUrgency(_match.Urgency)</AppBadge>
+                </div>
+
+                <div>
+                    <h1 class="!text-2xl md:!text-3xl">
+                        <span class="text-brand-600">@_match.BloodTypeNeeded</span>
+                        &middot; @BloodRequestLabels.FormatComponent(_match.Component)
+                    </h1>
+                    <p class="mt-1 text-sm text-ink-soft">
+                        <strong class="text-ink">@_match.HospitalName</strong> &middot; @_match.City, @_match.Province
+                    </p>
+                </div>
+
+                <dl class="grid gap-4 rounded-xl border border-ink/10 bg-aqua-50/40 p-4 text-sm sm:grid-cols-3">
+                    <div>
+                        <dt class="text-xs font-bold uppercase tracking-wider text-ink-soft">Units needed</dt>
+                        <dd class="mt-1 font-bold text-ink">@_match.UnitsFulfilled / @_match.UnitsNeeded fulfilled</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-bold uppercase tracking-wider text-ink-soft">Needed by</dt>
+                        <dd class="mt-1 font-bold text-ink">@_match.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-bold uppercase tracking-wider text-ink-soft">Request status</dt>
+                        <dd class="mt-1 font-bold text-ink">@_match.RequestStatus</dd>
+                    </div>
+                </dl>
+
+                <AppAlert Variant="AlertVariant.Info" Title="Privacy &amp; non-commercial notice">
+                    Patient identity and family contact details are kept private. BloodMatch donations are 100% voluntary and uncompensated (RA 7719).
+                </AppAlert>
+
+                @if (!string.IsNullOrWhiteSpace(_actionError))
+                {
+                    <AppAlert Variant="AlertVariant.Danger">@_actionError</AppAlert>
+                }
+
+                @if (isNotified && isRequestOpen)
+                {
+                    <div class="flex flex-wrap gap-3 border-t border-ink/10 pt-5">
+                        <AppButton Loading="_busy" OnClick="() => RespondAsync(true)">
+                            I can donate
+                        </AppButton>
+                        <AppButton Variant="ButtonVariant.Outline" Loading="_busy" OnClick="() => RespondAsync(false)">
+                            Can't donate
+                        </AppButton>
+                    </div>
+                }
+                else if (!isRequestOpen && !isAccepted && !isFulfilled)
+                {
+                    <AppAlert Variant="AlertVariant.Warning" Title="Request no longer open">
+                        This blood request is currently <strong>@_match.RequestStatus</strong> and no longer accepting new responses.
+                    </AppAlert>
+                }
+            </div>
+        </AppCard>
+
+        @if (isAccepted || isFulfilled)
+        {
+            <AppCard Title="Your donation instructions" Subtitle="Present this reference code at the hospital blood bank.">
+                <div class="space-y-4 text-sm">
+                    <div class="rounded-xl border-2 border-brand-200 bg-brand-50/70 p-4 text-center">
+                        <p class="text-xs font-bold uppercase tracking-widest text-brand-700">Hospital reference code</p>
+                        <p class="mt-1 font-mono text-3xl font-extrabold tracking-wider text-brand-700">@_match.PublicRef</p>
+                        <p class="mt-1 text-xs text-ink-soft">
+                            Give this code to the blood bank reception desk so your donation is matched to this request without needing the patient's name.
+                        </p>
+                    </div>
+
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div class="rounded-xl border border-ink/10 p-4">
+                            <p class="text-xs font-bold uppercase tracking-wider text-brand-600">Where to go</p>
+                            <p class="mt-1 font-bold text-ink">@_match.HospitalName — Blood Bank / Donor Section</p>
+                            <p class="mt-1 text-ink-soft">@_match.City, @_match.Province</p>
+                            <p class="mt-2 text-xs text-ink-soft">
+                                Please visit before <strong>@_match.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</strong>.
+                            </p>
+                        </div>
+
+                        <div class="rounded-xl border border-ink/10 p-4">
+                            <p class="text-xs font-bold uppercase tracking-wider text-brand-600">What to bring &amp; prepare</p>
+                            <ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-ink-soft">
+                                <li>One valid government-issued photo ID</li>
+                                <li>Your reference code (<strong>@_match.PublicRef</strong>)</li>
+                                <li>Eat a light, non-fatty meal and drink plenty of water beforehand</li>
+                                <li>Get at least 6–8 hours of sleep and avoid alcohol for 24 hours prior</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-ink-soft">
+                        The hospital blood bank medical staff will perform final screening and crossmatching before collection.
+                    </p>
+                </div>
+            </AppCard>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid RequestId { get; set; }
+
+    private DonorMatchedRequestViewModel? _match;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _actionError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        var (match, err) = await DonorService.GetMatchedRequestDetailAsync(RequestId.ToString());
+        _match = match;
+        _error = err;
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task RespondAsync(bool accept)
+    {
+        _busy = true;
+        _actionError = null;
+
+        try
+        {
+            var (ok, err) = await DonorService.RespondToMatchAsync(RequestId.ToString(), accept);
+            if (!ok)
+            {
+                _actionError = err;
+                return;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string FormatMatchStatus(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "notified" => "Notified",
+        "accepted" => "Accepted",
+        "declined" => "Declined",
+        "fulfilled" => "Fulfilled",
+        "expired" => "Expired",
+        _ => raw ?? "Notified"
+    };
+
+    private static BadgeVariant MatchStatusVariant(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "fulfilled" => BadgeVariant.Success,
+        "accepted" => BadgeVariant.Info,
+        "notified" => BadgeVariant.Brand,
+        "declined" => BadgeVariant.Neutral,
+        _ => BadgeVariant.Warning
+    };
+
+    private static BadgeVariant UrgencyVariant(string? urgency) => urgency?.Trim().ToLowerInvariant() switch
+    {
+        "critical" => BadgeVariant.Danger,
+        "urgent" => BadgeVariant.Warning,
+        _ => BadgeVariant.Neutral
+    };
+}

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using BloodMatch.Web.Models;
 using static Supabase.Postgrest.Constants;
 
@@ -7,6 +9,17 @@ public sealed class DonorService(
     Supabase.Client supabase,
     ILogger<DonorService> logger)
 {
+    private sealed class MatchRespondRpcResult
+    {
+        [JsonPropertyName("ok")]
+        public bool Ok { get; set; }
+
+        [JsonPropertyName("match_status")]
+        public string? MatchStatus { get; set; }
+
+        [JsonPropertyName("error")]
+        public string? Error { get; set; }
+    }
     public async Task<(DonorProfileModel? Profile, string? Error)> GetMyProfileAsync()
     {
         var userId = supabase.Auth.CurrentUser?.Id;
@@ -168,6 +181,63 @@ public sealed class DonorService(
         {
             logger.LogWarning(ex, "Failed to load donor_matched_requests_view for {UserId}.", userId);
             return ([], "Unable to load your matched requests feed right now.");
+        }
+    }
+
+    public async Task<(DonorMatchedRequestViewModel? Match, string? Error)> GetMatchedRequestDetailAsync(string requestId)
+    {
+        var userId = supabase.Auth.CurrentUser?.Id;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return (null, "Please log in again.");
+        }
+
+        try
+        {
+            var item = await supabase
+                .From<DonorMatchedRequestViewModel>()
+                .Filter("donor_id", Operator.Equals, userId)
+                .Filter("request_id", Operator.Equals, requestId)
+                .Single();
+
+            return item is null
+                ? (null, "Matched blood request not found for your account.")
+                : (item, null);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to load matched request detail {RequestId} for {UserId}.", requestId, userId);
+            return (null, "Unable to load matched request details right now.");
+        }
+    }
+
+    public async Task<(bool Succeeded, string? Error)> RespondToMatchAsync(string requestId, bool accept)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("respond_to_donor_match", new
+            {
+                p_request_id = requestId,
+                p_accept = accept
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return (false, "Empty response from server.");
+            }
+
+            var parsed = JsonSerializer.Deserialize<MatchRespondRpcResult>(resp.Content);
+            if (parsed is null || !parsed.Ok)
+            {
+                return (false, parsed?.Error ?? "Could not record your response.");
+            }
+
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to respond to match {RequestId}.", requestId);
+            return (false, "Unable to save your response right now.");
         }
     }
 }
