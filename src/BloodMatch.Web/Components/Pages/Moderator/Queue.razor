@@ -1,0 +1,231 @@
+@page "/moderator"
+@attribute [Authorize(Policy = AuthPolicies.ModeratorOnly)]
+@inject ModerationService ModerationService
+
+<PageTitle>Review queue - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-6xl space-y-6 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Moderator workspace</p>
+            <h1 class="mt-1">Verification queue</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Sorted by urgency (critical first) and submission age (oldest first).
+            </p>
+        </div>
+
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Loading="_loading" OnClick="LoadQueueAsync">
+            Refresh queue
+        </AppButton>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Queue unavailable">@_error</AppAlert>
+    }
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <AppCard>
+            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Pending verification</p>
+            <p class="mt-1 font-heading text-3xl font-extrabold text-brand-600">@_queue.Counts.Pending</p>
+        </AppCard>
+        <AppCard>
+            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Critical pending</p>
+            <p class="mt-1 font-heading text-3xl font-extrabold text-brand-800">@_queue.Counts.CriticalPending</p>
+        </AppCard>
+        <AppCard>
+            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Claimed by you</p>
+            <p class="mt-1 font-heading text-3xl font-extrabold text-ink">@_queue.Counts.ClaimedByMe</p>
+        </AppCard>
+        <AppCard>
+            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Approved / matching</p>
+            <p class="mt-1 font-heading text-3xl font-extrabold text-emerald-700">@_queue.Counts.ApprovedOrMatching</p>
+        </AppCard>
+    </div>
+
+    <AppCard>
+        <div class="flex flex-wrap items-end gap-4">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" class="@ScopeClass("pending")" @onclick='() => SetScopeAsync("pending")'>
+                    Pending (@_queue.Counts.Pending)
+                </button>
+                <button type="button" class="@ScopeClass("mine")" @onclick='() => SetScopeAsync("mine")'>
+                    My locks (@_queue.Counts.ClaimedByMe)
+                </button>
+                <button type="button" class="@ScopeClass("active")" @onclick='() => SetScopeAsync("active")'>
+                    All active
+                </button>
+            </div>
+
+            <div class="ml-auto grid flex-1 gap-3 sm:grid-cols-4">
+                <select class="form-input !py-2 text-xs" @bind="_bloodTypeFilter" @bind:after="LoadQueueAsync" aria-label="Filter by blood type">
+                    <option value="">All blood types</option>
+                    @foreach (var bt in BloodRequestLabels.BloodTypes)
+                    {
+                        <option value="@bt">@bt</option>
+                    }
+                </select>
+
+                <select class="form-input !py-2 text-xs" @bind="_urgencyFilter" @bind:after="LoadQueueAsync" aria-label="Filter by urgency">
+                    <option value="">All urgencies</option>
+                    @foreach (var u in BloodRequestLabels.Urgencies)
+                    {
+                        <option value="@u.Value">@u.Label</option>
+                    }
+                </select>
+
+                <input class="form-input !py-2 text-xs"
+                       placeholder="Filter city (e.g. Manila)"
+                       @bind="_cityFilter"
+                       @bind:event="oninput"
+                       aria-label="Filter by city" />
+
+                <div class="flex gap-2">
+                    <AppButton Size="ButtonSize.Small" OnClick="LoadQueueAsync">Apply</AppButton>
+                    <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ResetFiltersAsync">Reset</AppButton>
+                </div>
+            </div>
+        </div>
+    </AppCard>
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading moderation queue...</span>
+            </div>
+        </AppCard>
+    }
+    else if (_queue.Items.Count == 0)
+    {
+        <AppCard Title="Queue is clear" Subtitle="No requests match your current scope and filters.">
+            <p class="text-sm text-ink-soft">New submissions requiring verification will appear here automatically sorted by urgency and age.</p>
+        </AppCard>
+    }
+    else
+    {
+        <div class="grid gap-4">
+            @foreach (var item in _queue.Items)
+            {
+                var status = BloodRequestLabels.ParseStatus(item.Status);
+                var lockedByMe = item.IsActivelyClaimed && string.Equals(item.ClaimedBy, ModerationService.CurrentUserId, StringComparison.OrdinalIgnoreCase);
+                var lockedByOther = item.IsActivelyClaimed && !lockedByMe;
+
+                <AppCard>
+                    <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-xs font-bold uppercase tracking-wider text-brand-600">@item.PublicRef</span>
+                                <RequestStatusBadge Status="status" />
+                                <AppBadge Variant="@UrgencyVariant(item.Urgency)">@BloodRequestLabels.FormatUrgency(item.Urgency)</AppBadge>
+                                <AppBadge Variant="BadgeVariant.Neutral">Submitted @FormatAge(item.CreatedAt)</AppBadge>
+
+                                @if (lockedByMe)
+                                {
+                                    <AppBadge Variant="BadgeVariant.Info" Dot="true">Locked by you</AppBadge>
+                                }
+                                else if (lockedByOther)
+                                {
+                                    <AppBadge Variant="BadgeVariant.Warning" Dot="true">
+                                        In review: @(item.ClaimedByName ?? "Moderator")
+                                    </AppBadge>
+                                }
+                            </div>
+
+                            <h2 class="!text-lg">
+                                <span class="text-brand-600">@item.BloodTypeNeeded</span>
+                                &middot; @BloodRequestLabels.FormatComponent(item.Component)
+                                <span class="text-sm font-medium text-ink-soft">(@item.UnitsNeeded unit(s))</span>
+                            </h2>
+
+                            <p class="text-sm text-ink-soft">
+                                <strong class="text-ink">@item.HospitalName</strong> &middot; @item.City, @item.Province
+                                &middot; Requester: <strong class="text-ink">@item.RequesterName</strong>
+                                &middot; Needed by @item.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                            </p>
+                        </div>
+
+                        <div class="flex flex-none items-center gap-3">
+                            <AppButton Size="ButtonSize.Small"
+                                       Variant="@(lockedByOther ? ButtonVariant.Outline : ButtonVariant.Primary)"
+                                       Href="@($"/moderator/review/{item.Id}")">
+                                @(lockedByOther ? "Inspect (locked)" : "Review request")
+                            </AppButton>
+                        </div>
+                    </div>
+                </AppCard>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private ModerationQueueResponse _queue = new();
+    private bool _loading = true;
+    private string? _error;
+
+    private string _scope = "pending";
+    private string? _bloodTypeFilter;
+    private string? _urgencyFilter;
+    private string? _cityFilter;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadQueueAsync();
+    }
+
+    private async Task LoadQueueAsync()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        var (queue, error) = await ModerationService.GetQueueAsync(_bloodTypeFilter, _cityFilter?.Trim(), _urgencyFilter, _scope);
+        if (queue is not null)
+        {
+            _queue = queue;
+        }
+
+        _error = error;
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private Task SetScopeAsync(string scope)
+    {
+        _scope = scope;
+        return LoadQueueAsync();
+    }
+
+    private Task ResetFiltersAsync()
+    {
+        _bloodTypeFilter = null;
+        _urgencyFilter = null;
+        _cityFilter = null;
+        return LoadQueueAsync();
+    }
+
+    private string ScopeClass(string scope) => _scope == scope ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline";
+
+    private static BadgeVariant UrgencyVariant(string? urgency) => urgency?.Trim().ToLowerInvariant() switch
+    {
+        "critical" => BadgeVariant.Danger,
+        "urgent" => BadgeVariant.Warning,
+        _ => BadgeVariant.Neutral
+    };
+
+    private static string FormatAge(DateTimeOffset createdAt)
+    {
+        var diff = DateTimeOffset.UtcNow - createdAt;
+        if (diff.TotalMinutes < 1) return "just now";
+        if (diff.TotalHours < 1) return $"{(int)diff.TotalMinutes}m ago";
+        if (diff.TotalDays < 1) return $"{(int)diff.TotalHours}h ago";
+        return $"{(int)diff.TotalDays}d ago";
+    }
+}

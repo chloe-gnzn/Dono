@@ -1,0 +1,345 @@
+@page "/admin/moderators"
+@attribute [Authorize(Policy = AuthPolicies.AdminOnly)]
+@inject AdminService AdminService
+
+<PageTitle>Moderator management - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-6xl space-y-8 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Administration</p>
+            <h1 class="mt-1">Moderator management &amp; stats</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Invite or promote trusted moderators, manage credentials, and monitor review throughput.
+            </p>
+        </div>
+
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Loading="_loading" OnClick="LoadAllAsync">
+            Refresh
+        </AppButton>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Error">@_error</AppAlert>
+    }
+    @if (!string.IsNullOrWhiteSpace(_success))
+    {
+        <AppAlert Variant="AlertVariant.Success" Title="Done">@_success</AppAlert>
+    }
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading moderation metrics and roster...</span>
+            </div>
+        </AppCard>
+    }
+    else
+    {
+        <section class="space-y-4">
+            <div class="grid gap-4 sm:grid-cols-3">
+                <AppCard>
+                    <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Total reviews logged</p>
+                    <p class="mt-1 font-heading text-3xl font-extrabold text-ink">@_stats.TotalReviews</p>
+                </AppCard>
+                <AppCard>
+                    <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Average review time</p>
+                    <p class="mt-1 font-heading text-3xl font-extrabold text-brand-600">@FormatAverageReviewTime(_stats.AverageReviewMinutes)</p>
+                </AppCard>
+                <AppCard>
+                    <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Pending verification now</p>
+                    <p class="mt-1 font-heading text-3xl font-extrabold text-amber-700">@GetStatusCount("pending_verification")</p>
+                </AppCard>
+            </div>
+
+            <AppCard Title="Requests per status">
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+                    @foreach (var status in Enum.GetValues<RequestStatus>())
+                    {
+                        var dbKey = BloodRequestLabels.ToDbStatus(status);
+                        <div class="rounded-xl border border-ink/10 bg-aqua-50/40 p-3 text-center">
+                            <RequestStatusBadge Status="status" />
+                            <p class="mt-2 font-heading text-xl font-extrabold text-ink">@GetStatusCount(dbKey)</p>
+                        </div>
+                    }
+                </div>
+            </AppCard>
+        </section>
+
+        <AppCard Offset="true"
+                 Title="Invite or promote moderator"
+                 Subtitle="Existing users are promoted immediately; unregistered emails receive a pending invite applied on signup.">
+            <EditForm Model="_inviteInput" OnValidSubmit="InviteOrPromoteAsync" FormName="invite-moderator-form">
+                <DataAnnotationsValidator />
+
+                <div class="grid gap-4 md:grid-cols-3">
+                    <FormField Label="User email" InputId="mod-email" Required="true">
+                        <InputText id="mod-email" type="email" class="form-input" @bind-Value="_inviteInput.Email" placeholder="doctor@hospital.ph" />
+                        <ValidationMessage For="() => _inviteInput.Email" />
+                    </FormField>
+
+                    <FormField Label="PRC license no." InputId="mod-prc" Hint="Optional verification credential">
+                        <InputText id="mod-prc" class="form-input" @bind-Value="_inviteInput.PrcLicenseNo" placeholder="e.g. 0123456" />
+                    </FormField>
+
+                    <FormField Label="Institution / Blood center" InputId="mod-inst" Hint="Optional affiliation">
+                        <InputText id="mod-inst" class="form-input" @bind-Value="_inviteInput.Institution" placeholder="e.g. Philippine Red Cross" />
+                    </FormField>
+                </div>
+
+                <div class="mt-5 flex justify-end">
+                    <AppButton Type="submit" Loading="_busy">Invite / Promote moderator</AppButton>
+                </div>
+            </EditForm>
+        </AppCard>
+
+        <AppCard Title="Active moderators &amp; admins" Subtitle="@($"{_roster.Moderators.Count} active reviewer(s)")">
+            @if (_roster.Moderators.Count == 0)
+            {
+                <p class="text-sm text-ink-soft">No moderators found.</p>
+            }
+            else
+            {
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-sm">
+                        <thead>
+                            <tr class="border-b border-ink/10 text-xs font-bold uppercase tracking-wider text-ink-soft">
+                                <th class="py-3 pr-4">Name / Email</th>
+                                <th class="py-3 pr-4">Role</th>
+                                <th class="py-3 pr-4">PRC License</th>
+                                <th class="py-3 pr-4">Institution</th>
+                                <th class="py-3 pr-4">Reviews</th>
+                                <th class="py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-ink/10">
+                            @foreach (var mod in _roster.Moderators)
+                            {
+                                var isAdmin = string.Equals(mod.Role, "admin", StringComparison.OrdinalIgnoreCase);
+                                var isSelf = string.Equals(mod.UserId, AdminService.CurrentUserId, StringComparison.OrdinalIgnoreCase);
+
+                                <tr>
+                                    <td class="py-3 pr-4">
+                                        <p class="font-semibold text-ink">@mod.FullName</p>
+                                        <p class="text-xs text-ink-soft">@(mod.Email ?? mod.UserId)</p>
+                                    </td>
+                                    <td class="py-3 pr-4">
+                                        <AppBadge Variant="@(isAdmin ? BadgeVariant.Danger : BadgeVariant.Brand)">@mod.Role</AppBadge>
+                                    </td>
+                                    <td class="py-3 pr-4 text-ink-soft">@(string.IsNullOrWhiteSpace(mod.PrcLicenseNo) ? "—" : mod.PrcLicenseNo)</td>
+                                    <td class="py-3 pr-4 text-ink-soft">@(string.IsNullOrWhiteSpace(mod.Institution) ? "—" : mod.Institution)</td>
+                                    <td class="py-3 pr-4 font-semibold text-ink">@mod.ReviewsCount</td>
+                                    <td class="py-3 text-right">
+                                        @if (!isAdmin && !isSelf)
+                                        {
+                                            <AppButton Variant="ButtonVariant.Danger"
+                                                       Size="ButtonSize.Small"
+                                                       Disabled="_busy"
+                                                       OnClick="() => AskRevoke(mod)">
+                                                Revoke
+                                            </AppButton>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs text-ink-muted">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </AppCard>
+
+        @if (_roster.Invites.Count > 0)
+        {
+            <AppCard Title="Pending moderator invitations" Subtitle="Automatically activated when the invited email registers.">
+                <ul class="divide-y divide-ink/10 text-sm">
+                    @foreach (var inv in _roster.Invites)
+                    {
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div>
+                                <p class="font-semibold text-ink">@inv.Email</p>
+                                <p class="text-xs text-ink-soft">
+                                    PRC: @(string.IsNullOrWhiteSpace(inv.PrcLicenseNo) ? "—" : inv.PrcLicenseNo)
+                                    &middot; Institution: @(string.IsNullOrWhiteSpace(inv.Institution) ? "—" : inv.Institution)
+                                    &middot; Invited @inv.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")
+                                </p>
+                            </div>
+                            <AppButton Variant="ButtonVariant.Ghost"
+                                       Size="ButtonSize.Small"
+                                       Disabled="_busy"
+                                       OnClick="() => CancelInviteAsync(inv.Id)">
+                                Cancel invite
+                            </AppButton>
+                        </li>
+                    }
+                </ul>
+            </AppCard>
+        }
+    }
+</div>
+
+<Modal @bind-IsOpen="_revokeModalOpen" Title="Revoke moderator access?">
+    <ChildContent>
+        <p>
+            Are you sure you want to revoke moderator privileges for <strong>@(_revokeTarget?.FullName)</strong>?
+            Their account will revert to a standard requester role and any active review locks will be released.
+        </p>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _revokeModalOpen = false">Cancel</AppButton>
+        <AppButton Variant="ButtonVariant.Danger" Loading="_busy" OnClick="ConfirmRevokeAsync">Revoke access</AppButton>
+    </FooterContent>
+</Modal>
+
+@code {
+    private AdminModeratorsListResponse _roster = new();
+    private ModerationStatsResponse _stats = new();
+    private readonly ModeratorInviteInput _inviteInput = new();
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _success;
+
+    private bool _revokeModalOpen;
+    private ModeratorSummary? _revokeTarget;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        var (roster, rosterErr) = await AdminService.GetModeratorsAsync();
+        var (stats, statsErr) = await AdminService.GetModerationStatsAsync();
+
+        if (roster is not null) _roster = roster;
+        if (stats is not null) _stats = stats;
+
+        _error = rosterErr ?? statsErr;
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task InviteOrPromoteAsync()
+    {
+        _error = null;
+        _success = null;
+        _busy = true;
+
+        try
+        {
+            var result = await AdminService.PromoteOrInviteAsync(_inviteInput);
+            if (!result.Ok)
+            {
+                _error = result.Error ?? "Operation failed.";
+                return;
+            }
+
+            _success = result.Outcome switch
+            {
+                "promoted" => $"{_inviteInput.Email} has been promoted to Moderator.",
+                "updated_admin_credentials" => $"Updated credentials for administrator {_inviteInput.Email}.",
+                _ => $"Invitation saved for {_inviteInput.Email}. They will be promoted automatically upon signup."
+            };
+
+            _inviteInput.Email = string.Empty;
+            _inviteInput.PrcLicenseNo = null;
+            _inviteInput.Institution = null;
+
+            await LoadAllAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void AskRevoke(ModeratorSummary mod)
+    {
+        _revokeTarget = mod;
+        _revokeModalOpen = true;
+    }
+
+    private async Task ConfirmRevokeAsync()
+    {
+        if (_revokeTarget is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _success = null;
+        _busy = true;
+
+        try
+        {
+            var result = await AdminService.RevokeModeratorAsync(_revokeTarget.UserId);
+            _revokeModalOpen = false;
+
+            if (!result.Ok)
+            {
+                _error = result.Error ?? "Could not revoke moderator.";
+                return;
+            }
+
+            _success = $"Revoked moderator access for {_revokeTarget.FullName}.";
+            _revokeTarget = null;
+            await LoadAllAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CancelInviteAsync(string inviteId)
+    {
+        _error = null;
+        _success = null;
+        _busy = true;
+
+        try
+        {
+            if (await AdminService.CancelInviteAsync(inviteId))
+            {
+                _success = "Pending invitation cancelled.";
+                await LoadAllAsync();
+            }
+            else
+            {
+                _error = "Could not cancel invitation.";
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private int GetStatusCount(string dbStatus) =>
+        _stats.ByStatus.TryGetValue(dbStatus, out var count) ? count : 0;
+
+    private static string FormatAverageReviewTime(double? minutes)
+    {
+        if (minutes is null) return "—";
+        if (minutes < 60) return $"{Math.Round(minutes.Value)} min";
+        return $"{minutes.Value / 60.0:0.0} hrs";
+    }
+}

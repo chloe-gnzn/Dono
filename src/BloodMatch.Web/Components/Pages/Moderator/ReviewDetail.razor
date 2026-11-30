@@ -1,0 +1,473 @@
+@page "/moderator/review/{RequestId:guid}"
+@attribute [Authorize(Policy = AuthPolicies.ModeratorOnly)]
+@inject ModerationService ModerationService
+@inject DocumentService DocumentService
+@inject NavigationManager Nav
+
+<PageTitle>Review request - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-7xl space-y-6 px-4 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/moderator">
+            &larr; Back to queue
+        </AppButton>
+
+        @if (_bundle is not null)
+        {
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="font-mono text-xs font-bold uppercase tracking-wider text-brand-600">
+                    @_bundle.Request.PublicRef
+                </span>
+                @if (_bundle.Request.ToRequestStatus() == RequestStatus.PendingVerification && _claimResult?.Ok == true)
+                {
+                    <AppBadge Variant="BadgeVariant.Info" Dot="true">
+                        Claimed by you until @_claimResult.ClaimExpiresAt?.ToLocalTime().ToString("HH:mm")
+                    </AppBadge>
+                    <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="_busy" OnClick="ReleaseAndReturnAsync">
+                        Release lock
+                    </AppButton>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-10 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading review workspace and acquiring claim lock...</span>
+            </div>
+        </AppCard>
+    }
+    else if (!string.IsNullOrWhiteSpace(_loadError) || _bundle is null)
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Unable to open review">@(_loadError ?? "Request not found.")</AppAlert>
+    }
+    else
+    {
+        var req = _bundle.Request;
+        var status = req.ToRequestStatus();
+        var isPending = status == RequestStatus.PendingVerification;
+        var lockedByOther = isPending && (_claimResult?.LockedByOther == true || _claimResult?.Ok != true);
+
+        @if (isPending && _claimResult?.LockedByOther == true)
+        {
+            <AppAlert Variant="AlertVariant.Warning" Title="Locked by another moderator">
+                <p>@(_claimResult.Error ?? "Another moderator is currently reviewing this request.") You can inspect the details below, but decision actions are disabled until the lock expires or is released.</p>
+                <div class="mt-3">
+                    <AppButton Size="ButtonSize.Small" Variant="ButtonVariant.Outline" OnClick="RetryClaimAsync">Retry claim</AppButton>
+                </div>
+            </AppAlert>
+        }
+        else if (!isPending)
+        {
+            <AppAlert Variant="AlertVariant.Info" Title="Already processed">
+                This request currently has status <strong>@status</strong> and is read-only in the review workspace.
+            </AppAlert>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_actionError))
+        {
+            <AppAlert Variant="AlertVariant.Danger" Title="Action failed">@_actionError</AppAlert>
+        }
+
+        <div class="grid gap-6 lg:grid-cols-12">
+            <div class="space-y-6 lg:col-span-5">
+                <AppCard Title="Submitted request" Subtitle="@($"Ref {req.PublicRef} · Created {req.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt}")">
+                    <div class="mb-4 flex flex-wrap gap-2">
+                        <RequestStatusBadge Status="status" />
+                        <AppBadge Variant="@UrgencyVariant(req.Urgency)">@BloodRequestLabels.FormatUrgency(req.Urgency)</AppBadge>
+                    </div>
+
+                    <dl class="space-y-2.5 text-sm">
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Blood needed</dt>
+                            <dd class="font-bold text-brand-600">@req.BloodTypeNeeded &middot; @BloodRequestLabels.FormatComponent(req.Component)</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Units</dt>
+                            <dd class="font-semibold text-ink">@req.UnitsNeeded unit(s)</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Needed by</dt>
+                            <dd class="font-semibold text-ink">@req.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Hospital</dt>
+                            <dd class="text-right font-semibold text-ink">@req.HospitalName</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Location</dt>
+                            <dd class="text-right font-semibold text-ink">@req.City, @req.Province</dd>
+                        </div>
+                    </dl>
+                </AppCard>
+
+                <AppCard Title="Private patient &amp; requester info" Subtitle="Restricted to requester and moderators.">
+                    <dl class="space-y-2 text-sm">
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Requester</dt>
+                            <dd class="font-semibold text-ink">@(_bundle.RequesterProfile?.FullName ?? "—")</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Patient name</dt>
+                            <dd class="font-semibold text-ink">@(_bundle.PrivateInfo?.PatientName ?? "—")</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Relationship</dt>
+                            <dd class="font-semibold text-ink">@(_bundle.PrivateInfo?.PatientRelationship ?? "—")</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Ward / Room</dt>
+                            <dd class="font-semibold text-ink">@(_bundle.PrivateInfo?.WardRoom ?? "—")</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Contact no.</dt>
+                            <dd class="font-semibold text-ink">@(_bundle.PrivateInfo?.ContactNumber ?? "—")</dd>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_bundle.PrivateInfo?.Notes))
+                        {
+                            <div class="border-t border-ink/10 pt-2">
+                                <dt class="text-xs font-bold uppercase tracking-wider text-ink-soft">Requester notes</dt>
+                                <dd class="mt-1 text-ink-soft">@_bundle.PrivateInfo.Notes</dd>
+                            </div>
+                        }
+                    </dl>
+                </AppCard>
+
+                <AppCard Title="Duplicate detection" Subtitle="Checks active or recent requests within 14 days.">
+                    @if (_bundle.Duplicates.Count == 0)
+                    {
+                        <AppBadge Variant="BadgeVariant.Success" Dot="true">No similar requests flagged</AppBadge>
+                    }
+                    else
+                    {
+                        <div class="space-y-3">
+                            <AppAlert Variant="AlertVariant.Warning" Title="@($"{_bundle.Duplicates.Count} potential duplicate(s) found")">
+                                Verify whether this is a duplicate submission before approving.
+                            </AppAlert>
+
+                            <ul class="divide-y divide-ink/10 text-xs">
+                                @foreach (var dup in _bundle.Duplicates)
+                                {
+                                    <li class="py-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-mono font-bold text-brand-600">@dup.PublicRef</span>
+                                            <RequestStatusBadge Status="@BloodRequestLabels.ParseStatus(dup.Status)" />
+                                        </div>
+                                        <p class="mt-1 font-medium text-ink">@dup.MatchReason</p>
+                                        <p class="text-ink-soft">@dup.BloodTypeNeeded &middot; @dup.HospitalName (@dup.City) &middot; @dup.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</p>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </AppCard>
+
+                <AppCard Title="Verification checklist" Subtitle="Confirm each check against the hospital slip.">
+                    <div class="space-y-3 text-sm">
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_checklist.HospitalNameMatches" />
+                            <span>Hospital name matches the uploaded form</span>
+                        </label>
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_checklist.BloodTypeMatches" />
+                            <span>Blood type &amp; component match the uploaded form</span>
+                        </label>
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_checklist.FormIsLegible" />
+                            <span>Form is legible, uncropped, and signed/stamped</span>
+                        </label>
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_checklist.DatesAreValid" />
+                            <span>Request &amp; needed-by dates are valid</span>
+                        </label>
+                        <label class="flex cursor-pointer items-start gap-3">
+                            <input type="checkbox" class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600" @bind="_checklist.NoDuplicates" />
+                            <span>No conflicting duplicate request</span>
+                        </label>
+                    </div>
+
+                    @if (isPending)
+                    {
+                        <div class="mt-6 space-y-4 border-t border-ink/10 pt-5">
+                            <FormField Label="Moderator reason / feedback"
+                                       InputId="mod-reason"
+                                       Hint="Required when denying or requesting clarification; optional when approving.">
+                                <textarea id="mod-reason"
+                                          rows="3"
+                                          class="form-input"
+                                          placeholder="Explain clearly if denying or requesting a clearer photo..."
+                                          @bind="_reason"></textarea>
+                            </FormField>
+
+                            <div class="flex flex-wrap gap-2.5">
+                                <AppButton Loading="_busy"
+                                           Disabled="@(_busy || lockedByOther || !_checklist.AllChecked)"
+                                           OnClick='() => SubmitDecisionAsync("approved")'>
+                                    Approve
+                                </AppButton>
+
+                                <AppButton Variant="ButtonVariant.Outline"
+                                           Loading="_busy"
+                                           Disabled="@(_busy || lockedByOther)"
+                                           OnClick='() => SubmitDecisionAsync("info_requested")'>
+                                    Request clarification
+                                </AppButton>
+
+                                <AppButton Variant="ButtonVariant.Danger"
+                                           Loading="_busy"
+                                           Disabled="@(_busy || lockedByOther)"
+                                           OnClick='() => SubmitDecisionAsync("denied")'>
+                                    Deny
+                                </AppButton>
+                            </div>
+
+                            @if (!_checklist.AllChecked && !lockedByOther)
+                            {
+                                <p class="text-xs text-ink-soft">Complete all 5 checklist items to enable Approve.</p>
+                            }
+                        </div>
+                    }
+                </AppCard>
+            </div>
+
+            <div class="lg:col-span-7">
+                <AppCard Title="Hospital request document" Subtitle="Signed URL expires every 3 minutes.">
+                    @if (_bundle.Documents.Count == 0)
+                    {
+                        <AppAlert Variant="AlertVariant.Warning" Title="No document uploaded">
+                            This request has no attached hospital blood request form. Request clarification from the requester.
+                        </AppAlert>
+                    }
+                    else
+                    {
+                        @if (_bundle.Documents.Count > 1)
+                        {
+                            <div class="mb-4 flex flex-wrap gap-2">
+                                @for (var i = 0; i < _bundle.Documents.Count; i++)
+                                {
+                                    var doc = _bundle.Documents[i];
+                                    var active = _selectedDoc?.Id == doc.Id && _selectedDoc?.StoragePath == doc.StoragePath;
+                                    <button type="button"
+                                            class="@(active ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline")"
+                                            @onclick="() => SelectDocumentAsync(doc)">
+                                        Document @(i + 1)
+                                    </button>
+                                }
+                            </div>
+                        }
+
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/10 bg-aqua-50/50 p-2.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if (!_isPdf)
+                                {
+                                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ZoomOut">- Zoom</AppButton>
+                                    <span class="px-2 text-xs font-bold text-ink">@($"{Math.Round(_zoom * 100)}%")</span>
+                                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ZoomIn">+ Zoom</AppButton>
+                                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="RotateLeft">↺ 90°</AppButton>
+                                    <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="RotateRight">↻ 90°</AppButton>
+                                    <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ResetViewer">Reset</AppButton>
+                                }
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="RefreshSignedUrlAsync">
+                                    Refresh link
+                                </AppButton>
+                                @if (!string.IsNullOrWhiteSpace(_signedUrl))
+                                {
+                                    <a class="link text-xs" href="@_signedUrl" target="_blank" rel="noopener noreferrer">
+                                        Open in tab &nearr;
+                                    </a>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(_viewerError))
+                        {
+                            <AppAlert Variant="AlertVariant.Danger">@_viewerError</AppAlert>
+                        }
+                        else if (string.IsNullOrWhiteSpace(_signedUrl))
+                        {
+                            <div class="flex items-center gap-3 py-10 text-sm text-ink-soft">
+                                <Spinner Size="SpinnerSize.Small" />
+                                <span>Generating signed document URL...</span>
+                            </div>
+                        }
+                        else if (_isPdf)
+                        {
+                            <iframe src="@_signedUrl"
+                                    title="Hospital blood request PDF"
+                                    class="h-[680px] w-full rounded-xl border border-ink/10 bg-white"></iframe>
+                        }
+                        else
+                        {
+                            <div class="flex h-[680px] items-center justify-center overflow-auto rounded-xl border border-ink/15 bg-ink/90 p-6">
+                                <img src="@_signedUrl"
+                                     alt="Submitted hospital blood request form"
+                                     class="max-h-none origin-center transition-transform duration-150"
+                                     style="@($"transform: scale({_zoom.ToString(System.Globalization.CultureInfo.InvariantCulture)}) rotate({_rotation}deg);")" />
+                            </div>
+                        }
+                    }
+                </AppCard>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid RequestId { get; set; }
+
+    private ModeratorReviewBundle? _bundle;
+    private ClaimReviewResult? _claimResult;
+    private RequestDocumentModel? _selectedDoc;
+    private readonly ModerationChecklist _checklist = new();
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _loadError;
+    private string? _actionError;
+    private string? _viewerError;
+    private string? _signedUrl;
+    private bool _isPdf;
+    private string _reason = string.Empty;
+
+    private double _zoom = 1.0;
+    private int _rotation;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadWorkspaceAsync();
+    }
+
+    private async Task LoadWorkspaceAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        StateHasChanged();
+
+        var (bundle, error) = await ModerationService.GetReviewDetailAsync(RequestId.ToString());
+        _bundle = bundle;
+        _loadError = error;
+
+        if (bundle is not null)
+        {
+            if (bundle.Request.ToRequestStatus() == RequestStatus.PendingVerification)
+            {
+                _claimResult = await ModerationService.ClaimForReviewAsync(RequestId.ToString());
+            }
+
+            if (bundle.Documents.Count > 0)
+            {
+                await SelectDocumentAsync(bundle.Documents[0]);
+            }
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task RetryClaimAsync()
+    {
+        _claimResult = await ModerationService.ClaimForReviewAsync(RequestId.ToString());
+    }
+
+    private async Task ReleaseAndReturnAsync()
+    {
+        _busy = true;
+        await ModerationService.ReleaseClaimAsync(RequestId.ToString());
+        Nav.NavigateTo("/moderator");
+    }
+
+    private async Task SelectDocumentAsync(RequestDocumentModel doc)
+    {
+        _selectedDoc = doc;
+        ResetViewer();
+        await RefreshSignedUrlAsync();
+    }
+
+    private async Task RefreshSignedUrlAsync()
+    {
+        if (_selectedDoc is null)
+        {
+            return;
+        }
+
+        _viewerError = null;
+        _signedUrl = null;
+        _isPdf = _selectedDoc.StoragePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
+        var (url, err) = await DocumentService.GetSignedUrlAsync(_selectedDoc.StoragePath, expiresInSeconds: 180);
+        if (err is not null || string.IsNullOrWhiteSpace(url))
+        {
+            _viewerError = err ?? "Could not load document URL.";
+            return;
+        }
+
+        _signedUrl = url;
+    }
+
+    private void ZoomIn() => _zoom = Math.Min(3.0, Math.Round(_zoom + 0.25, 2));
+    private void ZoomOut() => _zoom = Math.Max(0.5, Math.Round(_zoom - 0.25, 2));
+    private void RotateLeft() => _rotation = (_rotation - 90) % 360;
+    private void RotateRight() => _rotation = (_rotation + 90) % 360;
+    private void ResetViewer()
+    {
+        _zoom = 1.0;
+        _rotation = 0;
+    }
+
+    private async Task SubmitDecisionAsync(string decision)
+    {
+        _actionError = null;
+
+        if (decision == "approved" && !_checklist.AllChecked)
+        {
+            _actionError = "Complete all 5 checklist items before approving.";
+            return;
+        }
+
+        if (decision is "denied" or "info_requested" && string.IsNullOrWhiteSpace(_reason))
+        {
+            _actionError = "Please enter a clear reason before denying or requesting clarification.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await ModerationService.SubmitDecisionAsync(
+                RequestId.ToString(),
+                decision,
+                _reason,
+                _checklist);
+
+            if (!result.Ok)
+            {
+                _actionError = result.Error ?? "Moderation action failed.";
+                return;
+            }
+
+            Nav.NavigateTo("/moderator");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static BadgeVariant UrgencyVariant(string? urgency) => urgency?.Trim().ToLowerInvariant() switch
+    {
+        "critical" => BadgeVariant.Danger,
+        "urgent" => BadgeVariant.Warning,
+        _ => BadgeVariant.Neutral
+    };
+}

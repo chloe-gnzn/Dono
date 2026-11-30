@@ -47,6 +47,8 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RoleRedirectService>();
 builder.Services.AddScoped<BloodRequestService>();
 builder.Services.AddScoped<DocumentService>();
+builder.Services.AddScoped<ModerationService>();
+builder.Services.AddScoped<AdminService>();
 
 var app = builder.Build();
 
