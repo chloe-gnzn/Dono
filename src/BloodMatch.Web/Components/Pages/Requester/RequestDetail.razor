@@ -204,6 +204,77 @@
             </AppCard>
         </div>
 
+        @if (status is RequestStatus.Approved or RequestStatus.Matching or RequestStatus.Fulfilled or RequestStatus.Expired || _claims.Count > 0)
+        {
+            <AppCard Title="Donor fulfillment &amp; confirmations" Subtitle="Donor identities remain private. Confirm donations after verifying with the hospital blood bank.">
+                @if (_claims.Count == 0)
+                {
+                    <p class="text-sm text-ink-soft">No donors have accepted or marked donations yet.</p>
+                }
+                else
+                {
+                    <div class="divide-y divide-ink/10">
+                        @foreach (var claim in _claims)
+                        {
+                            var isClaimAccepted = string.Equals(claim.Status, "accepted", StringComparison.OrdinalIgnoreCase);
+                            var isClaimFulfilled = string.Equals(claim.Status, "fulfilled", StringComparison.OrdinalIgnoreCase);
+                            var markedDonated = claim.DonorMarkedDonatedAt is not null;
+
+                            <div class="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
+                                <div class="space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-bold text-ink">@claim.DonorLabel</span>
+                                        @if (isClaimFulfilled)
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Success" Dot="true">Confirmed (+@claim.UnitsCredited unit)</AppBadge>
+                                        }
+                                        else if (markedDonated)
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Warning" Dot="true">Marked donated &mdash; awaiting confirmation</AppBadge>
+                                        }
+                                        else if (isClaimAccepted)
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Info" Dot="true">Accepted &mdash; scheduled</AppBadge>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(claim.ReportFlag))
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Danger">Reported: @claim.ReportFlag</AppBadge>
+                                        }
+                                    </div>
+                                    <p class="text-xs text-ink-soft">
+                                        @if (claim.ConfirmedAt is not null)
+                                        {
+                                            <span>Confirmed @claim.ConfirmedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</span>
+                                        }
+                                        else if (claim.DonorMarkedDonatedAt is not null)
+                                        {
+                                            <span>Donor marked donated @claim.DonorMarkedDonatedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</span>
+                                        }
+                                        else if (claim.RespondedAt is not null)
+                                        {
+                                            <span>Accepted @claim.RespondedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</span>
+                                        }
+                                    </p>
+                                </div>
+
+                                @if (isClaimAccepted && status is RequestStatus.Approved or RequestStatus.Matching)
+                                {
+                                    <div class="flex flex-wrap gap-2">
+                                        <AppButton Size="ButtonSize.Small" Loading="_busy" OnClick="() => ConfirmDonationClaimAsync(claim.MatchId)">
+                                            Confirm donation (+1 unit)
+                                        </AppButton>
+                                        <AppButton Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="_busy" OnClick="() => OpenNoShowModal(claim)">
+                                            Report no-show
+                                        </AppButton>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </AppCard>
+        }
+
         @if (_editing && isPendingOrDraft)
         {
             <AppCard Title="Edit pending request" Subtitle="Changes are allowed only while draft or pending verification.">
@@ -390,10 +461,27 @@
     </FooterContent>
 </Modal>
 
+<Modal @bind-IsOpen="_noShowModalOpen" Title="Report donor no-show">
+    <ChildContent>
+        <p class="mb-3 text-sm text-ink-soft">
+            If <strong>@(_reportingClaim?.DonorLabel ?? "this donor")</strong> did not arrive or could not complete the donation, let moderators know so another donor wave can be matched.
+        </p>
+        <FormField Label="Reason" InputId="noshow-reason" Required="true">
+            <textarea id="noshow-reason" rows="3" class="form-input" @bind="_noShowReason"
+                      placeholder="Describe the no-show or scheduling issue (at least 5 characters)..."></textarea>
+        </FormField>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _noShowModalOpen = false">Cancel</AppButton>
+        <AppButton Variant="ButtonVariant.Danger" Loading="_busy" OnClick="SubmitNoShowReportAsync">Submit no-show report</AppButton>
+    </FooterContent>
+</Modal>
+
 @code {
     [Parameter] public Guid RequestId { get; set; }
 
     private BloodRequestDetailBundle? _bundle;
+    private IReadOnlyList<FulfillmentClaimItem> _claims = [];
     private BloodRequestFormInput _editInput = new();
     private ElementReference _extraFileRef;
 
@@ -402,6 +490,9 @@
     private bool _editing;
     private bool _cancelModalOpen;
     private bool _moreUnitsModalOpen;
+    private bool _noShowModalOpen;
+    private FulfillmentClaimItem? _reportingClaim;
+    private string _noShowReason = string.Empty;
     private int _additionalUnits = 1;
 
     private string? _loadError;
@@ -432,6 +523,11 @@
         if (bundle is not null)
         {
             PopulateEditModel(bundle);
+            _claims = await RequestService.GetFulfillmentClaimsAsync(RequestId.ToString());
+        }
+        else
+        {
+            _claims = [];
         }
 
         _loading = false;
@@ -588,6 +684,74 @@
             }
 
             _actionSuccess = $"Added {_additionalUnits} unit(s) to your request.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmDonationClaimAsync(string matchId)
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await RequestService.ConfirmFulfillmentAsync(matchId, 1);
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _actionSuccess = "Donation confirmed! Units fulfilled and donor eligibility date have been updated.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void OpenNoShowModal(FulfillmentClaimItem claim)
+    {
+        _reportingClaim = claim;
+        _noShowReason = string.Empty;
+        _noShowModalOpen = true;
+    }
+
+    private async Task SubmitNoShowReportAsync()
+    {
+        if (_reportingClaim is null)
+        {
+            return;
+        }
+
+        _actionError = null;
+        _actionSuccess = null;
+        if (string.IsNullOrWhiteSpace(_noShowReason) || _noShowReason.Trim().Length < 5)
+        {
+            _actionError = "Please enter at least 5 characters explaining the no-show.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await RequestService.ReportNoShowAsync(RequestId.ToString(), _reportingClaim.MatchId, _noShowReason);
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _noShowModalOpen = false;
+            _reportingClaim = null;
+            _noShowReason = string.Empty;
+            _actionSuccess = "No-show report submitted to moderation and donor match closed.";
             await LoadAsync();
         }
         finally

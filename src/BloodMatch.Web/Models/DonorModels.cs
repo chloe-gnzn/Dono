@@ -109,6 +109,18 @@ public sealed class DonorMatchedRequestViewModel : BaseModel
 
     [Column("request_created_at")]
     public DateTimeOffset RequestCreatedAt { get; set; }
+
+    [Column("donor_marked_donated_at")]
+    public DateTimeOffset? DonorMarkedDonatedAt { get; set; }
+
+    [Column("confirmed_at")]
+    public DateTimeOffset? ConfirmedAt { get; set; }
+
+    [Column("units_credited")]
+    public int UnitsCredited { get; set; } = 1;
+
+    [Column("report_flag")]
+    public string? ReportFlag { get; set; }
 }
 
 public sealed class DonorProfileFormInput

@@ -240,4 +240,55 @@ public sealed class DonorService(
             return (false, "Unable to save your response right now.");
         }
     }
+
+    public async Task<(bool Succeeded, string? Error)> MarkDonatedAsync(string requestId)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("donor_mark_donated", new { p_request_id = requestId });
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return (false, "Empty response from server.");
+            }
+
+            var parsed = JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content);
+            return parsed is { Ok: true }
+                ? (true, null)
+                : (false, parsed?.Error ?? "Could not mark donation as completed.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to mark donation for request {RequestId}.", requestId);
+            return (false, "Unable to record donation right now.");
+        }
+    }
+
+    public async Task<(bool Succeeded, string? Error)> ReportFakeRequestAsync(string requestId, string reason)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("report_match_issue", new
+            {
+                p_request_id = requestId,
+                p_match_id = (string?)null,
+                p_report_type = "fake_request",
+                p_reason = reason.Trim()
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return (false, "Empty response from server.");
+            }
+
+            var parsed = JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content);
+            return parsed is { Ok: true }
+                ? (true, null)
+                : (false, parsed?.Error ?? "Could not submit report.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to submit fake request report for {RequestId}.", requestId);
+            return (false, "Unable to submit report right now.");
+        }
+    }
 }

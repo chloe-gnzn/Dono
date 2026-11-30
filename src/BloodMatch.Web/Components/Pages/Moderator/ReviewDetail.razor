@@ -72,6 +72,11 @@
             <AppAlert Variant="AlertVariant.Danger" Title="Action failed">@_actionError</AppAlert>
         }
 
+        @if (!string.IsNullOrWhiteSpace(_actionSuccess))
+        {
+            <AppAlert Variant="AlertVariant.Success">@_actionSuccess</AppAlert>
+        }
+
         <div class="grid gap-6 lg:grid-cols-12">
             <div class="space-y-6 lg:col-span-5">
                 <AppCard Title="Submitted request" Subtitle="@($"Ref {req.PublicRef} · Created {req.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt}")">
@@ -231,6 +236,132 @@
                         </div>
                     }
                 </AppCard>
+
+                <AppCard Title="Fulfillment &amp; donor confirmations" Subtitle="@($"Progress: {req.UnitsFulfilled} / {req.UnitsNeeded} units fulfilled")">
+                    @if (_claims.Count == 0)
+                    {
+                        <p class="text-sm text-ink-soft">No donor claims or accepted matches on this request yet.</p>
+                    }
+                    else
+                    {
+                        <div class="divide-y divide-ink/10 text-sm">
+                            @foreach (var claim in _claims)
+                            {
+                                var isClaimAccepted = string.Equals(claim.Status, "accepted", StringComparison.OrdinalIgnoreCase);
+                                var isClaimFulfilled = string.Equals(claim.Status, "fulfilled", StringComparison.OrdinalIgnoreCase);
+
+                                <div class="space-y-2 py-3 first:pt-0 last:pb-0">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-bold text-ink">@claim.DonorLabel</span>
+                                        @if (isClaimFulfilled)
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Success" Dot="true">Confirmed (+@claim.UnitsCredited)</AppBadge>
+                                        }
+                                        else if (claim.DonorMarkedDonatedAt is not null && isClaimAccepted)
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Warning" Dot="true">Marked donated</AppBadge>
+                                        }
+                                        else if (isClaimAccepted)
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Info" Dot="true">Accepted</AppBadge>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(claim.ReportFlag))
+                                        {
+                                            <AppBadge Variant="BadgeVariant.Danger">@claim.ReportFlag</AppBadge>
+                                        }
+                                    </div>
+
+                                    @if (claim.DonorMarkedDonatedAt is not null)
+                                    {
+                                        <p class="text-xs text-ink-soft">
+                                            Donor marked donated: @claim.DonorMarkedDonatedAt.Value.ToLocalTime().ToString("MMM d, HH:mm")
+                                        </p>
+                                    }
+
+                                    @if (isClaimAccepted)
+                                    {
+                                        <div class="flex flex-wrap gap-2 pt-1">
+                                            <AppButton Size="ButtonSize.Small" Loading="_busy" OnClick="() => ConfirmDonationModAsync(claim.MatchId)">
+                                                Confirm (+1 unit)
+                                            </AppButton>
+                                            <AppButton Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="_busy"
+                                                       OnClick="() => OpenNoShowModModal(claim.MatchId)">
+                                                Flag no-show
+                                            </AppButton>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </AppCard>
+
+                <AppCard Title="Moderator override &amp; incident reports" Subtitle="Override fulfillment counts/status or handle flagged fake requests and no-shows.">
+                    <div class="space-y-4 text-sm">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <FormField Label="Units fulfilled" InputId="mod-override-units">
+                                <input id="mod-override-units" type="number" min="0" max="@req.UnitsNeeded" class="form-input" @bind="_overrideUnits" />
+                            </FormField>
+
+                            <FormField Label="Status" InputId="mod-override-status">
+                                <select id="mod-override-status" class="form-input" @bind="_overrideStatus">
+                                    <option value="approved">Approved</option>
+                                    <option value="matching">Matching</option>
+                                    <option value="fulfilled">Fulfilled</option>
+                                    <option value="denied">Denied</option>
+                                    <option value="expired">Expired</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </select>
+                            </FormField>
+                        </div>
+
+                        <FormField Label="Override reason" InputId="mod-override-reason" Required="true">
+                            <textarea id="mod-override-reason" rows="2" class="form-input" @bind="_overrideReason"
+                                      placeholder="Explain why units or status are being overridden (logged to audit trail)..."></textarea>
+                        </FormField>
+
+                        <div class="flex flex-wrap gap-2">
+                            <AppButton Size="ButtonSize.Small" Loading="_busy" OnClick="ApplyOverrideAsync">
+                                Apply override
+                            </AppButton>
+                            <AppButton Size="ButtonSize.Small" Variant="ButtonVariant.Danger" Disabled="_busy"
+                                       OnClick="OpenFakeRequestModModal">
+                                Flag fake request
+                            </AppButton>
+                        </div>
+
+                        @if (_reports.Count > 0)
+                        {
+                            <div class="space-y-2 border-t border-ink/10 pt-3">
+                                <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Submitted reports (@_reports.Count)</p>
+                                @foreach (var rep in _reports)
+                                {
+                                    <div class="rounded-xl border border-ink/10 bg-aqua-50/30 p-3 text-xs">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="font-bold uppercase text-brand-700">@rep.ReportType.Replace('_', ' ')</span>
+                                            <AppBadge Variant="@(rep.Status == "open" ? BadgeVariant.Danger : BadgeVariant.Neutral)">@rep.Status</AppBadge>
+                                        </div>
+                                        <p class="mt-1 text-ink">@rep.Reason</p>
+                                        <p class="mt-1 text-ink-soft">By @rep.ReporterRole &middot; @rep.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</p>
+                                        @if (rep.Status == "open")
+                                        {
+                                            <div class="mt-2 flex gap-2">
+                                                <AppButton Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="_busy"
+                                                           OnClick="() => MarkReportReviewedAsync(rep.Id)">
+                                                    Mark reviewed
+                                                </AppButton>
+                                                <AppButton Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" Disabled="_busy"
+                                                           OnClick="() => DismissReportAsync(rep.Id)">
+                                                    Dismiss
+                                                </AppButton>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </AppCard>
             </div>
 
             <div class="lg:col-span-7">
@@ -318,22 +449,50 @@
     }
 </div>
 
+<Modal @bind-IsOpen="_modReportModalOpen" Title="@ModReportModalTitle">
+    <ChildContent>
+        <p class="mb-3 text-sm text-ink-soft">
+            Record an official @(_modReportType == "no_show" ? "no-show" : "fake request") report into the audit log.
+        </p>
+        <FormField Label="Reason" InputId="mod-report-reason" Required="true">
+            <textarea id="mod-report-reason" rows="3" class="form-input" @bind="_modReportReason"
+                      placeholder="Enter details (at least 5 characters)..."></textarea>
+        </FormField>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _modReportModalOpen = false">Cancel</AppButton>
+        <AppButton Variant="ButtonVariant.Danger" Loading="_busy" OnClick="SubmitModReportAsync">Submit report</AppButton>
+    </FooterContent>
+</Modal>
+
 @code {
     [Parameter] public Guid RequestId { get; set; }
 
     private ModeratorReviewBundle? _bundle;
     private ClaimReviewResult? _claimResult;
     private RequestDocumentModel? _selectedDoc;
+    private IReadOnlyList<FulfillmentClaimItem> _claims = [];
+    private IReadOnlyList<AbuseReportModel> _reports = [];
     private readonly ModerationChecklist _checklist = new();
 
     private bool _loading = true;
     private bool _busy;
     private string? _loadError;
     private string? _actionError;
+    private string? _actionSuccess;
     private string? _viewerError;
     private string? _signedUrl;
     private bool _isPdf;
     private string _reason = string.Empty;
+
+    private int _overrideUnits;
+    private string _overrideStatus = "matching";
+    private string _overrideReason = string.Empty;
+
+    private bool _modReportModalOpen;
+    private string? _modReportMatchId;
+    private string _modReportType = "no_show";
+    private string _modReportReason = string.Empty;
 
     private double _zoom = 1.0;
     private int _rotation;
@@ -360,6 +519,11 @@
 
         if (bundle is not null)
         {
+            _overrideUnits = bundle.Request.UnitsFulfilled;
+            _overrideStatus = bundle.Request.Status;
+            _claims = await ModerationService.GetFulfillmentClaimsAsync(RequestId.ToString());
+            _reports = await ModerationService.GetAbuseReportsForRequestAsync(RequestId.ToString());
+
             if (bundle.Request.ToRequestStatus() == RequestStatus.PendingVerification)
             {
                 _claimResult = await ModerationService.ClaimForReviewAsync(RequestId.ToString());
@@ -369,6 +533,11 @@
             {
                 await SelectDocumentAsync(bundle.Documents[0]);
             }
+        }
+        else
+        {
+            _claims = [];
+            _reports = [];
         }
 
         _loading = false;
@@ -457,6 +626,143 @@
             }
 
             Nav.NavigateTo("/moderator");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmDonationModAsync(string matchId)
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await ModerationService.ConfirmFulfillmentAsync(matchId, 1);
+            if (!result.Ok)
+            {
+                _actionError = result.Error ?? "Could not confirm donation.";
+                return;
+            }
+
+            _actionSuccess = $"Donation confirmed ({result.UnitsFulfilled} / {result.UnitsNeeded} units fulfilled).";
+            await LoadWorkspaceAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ApplyOverrideAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        if (string.IsNullOrWhiteSpace(_overrideReason) || _overrideReason.Trim().Length < 5)
+        {
+            _actionError = "Provide an override reason of at least 5 characters.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await ModerationService.OverrideFulfillmentAsync(
+                RequestId.ToString(),
+                _overrideUnits,
+                _overrideStatus,
+                _overrideReason);
+
+            if (!result.Ok)
+            {
+                _actionError = result.Error ?? "Override failed.";
+                return;
+            }
+
+            _overrideReason = string.Empty;
+            _actionSuccess = $"Fulfillment overridden: {result.UnitsFulfilled} unit(s), status {result.RequestStatus}.";
+            await LoadWorkspaceAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string ModReportModalTitle => _modReportType == "no_show" ? "Flag donor no-show" : "Flag fake request";
+
+    private void OpenNoShowModModal(string matchId) => OpenModReportModal(matchId, "no_show");
+
+    private void OpenFakeRequestModModal() => OpenModReportModal(null, "fake_request");
+
+    private Task MarkReportReviewedAsync(string reportId) => ResolveReportAsync(reportId, "reviewed");
+
+    private Task DismissReportAsync(string reportId) => ResolveReportAsync(reportId, "dismissed");
+
+    private void OpenModReportModal(string? matchId, string reportType)
+    {
+        _modReportMatchId = matchId;
+        _modReportType = reportType;
+        _modReportReason = string.Empty;
+        _modReportModalOpen = true;
+    }
+
+    private async Task SubmitModReportAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        if (string.IsNullOrWhiteSpace(_modReportReason) || _modReportReason.Trim().Length < 5)
+        {
+            _actionError = "Enter at least 5 characters describing the issue.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var result = await ModerationService.ReportIssueAsync(
+                RequestId.ToString(),
+                _modReportMatchId,
+                _modReportType,
+                _modReportReason);
+
+            if (!result.Ok)
+            {
+                _actionError = result.Error ?? "Could not file report.";
+                return;
+            }
+
+            _modReportModalOpen = false;
+            _modReportReason = string.Empty;
+            _actionSuccess = "Incident report recorded in the audit log.";
+            await LoadWorkspaceAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ResolveReportAsync(string reportId, string newStatus)
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var ok = await ModerationService.ResolveAbuseReportAsync(reportId, newStatus);
+            if (!ok)
+            {
+                _actionError = "Could not update report status.";
+                return;
+            }
+
+            _actionSuccess = $"Report marked {newStatus}.";
+            _reports = await ModerationService.GetAbuseReportsForRequestAsync(RequestId.ToString());
         }
         finally
         {

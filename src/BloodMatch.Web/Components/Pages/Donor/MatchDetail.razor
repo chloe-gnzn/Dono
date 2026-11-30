@@ -82,6 +82,11 @@
                     <AppAlert Variant="AlertVariant.Danger">@_actionError</AppAlert>
                 }
 
+                @if (!string.IsNullOrWhiteSpace(_actionSuccess))
+                {
+                    <AppAlert Variant="AlertVariant.Success">@_actionSuccess</AppAlert>
+                }
+
                 @if (isNotified && isRequestOpen)
                 {
                     <div class="flex flex-wrap gap-3 border-t border-ink/10 pt-5">
@@ -93,11 +98,54 @@
                         </AppButton>
                     </div>
                 }
-                else if (!isRequestOpen && !isAccepted && !isFulfilled)
+                else if (isAccepted)
+                {
+                    <div class="space-y-3 border-t border-ink/10 pt-5">
+                        @if (_match.DonorMarkedDonatedAt is null)
+                        {
+                            <p class="text-xs text-ink-soft">
+                                Once you have donated at the hospital blood bank, mark your donation so the requester or a moderator can confirm and update your 56-day eligibility tracker.
+                            </p>
+                            <div class="flex flex-wrap gap-3">
+                                <AppButton Loading="_busy" OnClick="MarkDonatedAsync">
+                                    I donated
+                                </AppButton>
+                                <AppButton Variant="ButtonVariant.Outline" Loading="_busy" OnClick="() => _reportModalOpen = true">
+                                    Report suspicious / fake request
+                                </AppButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <AppAlert Variant="AlertVariant.Info" Title="Donation logged — awaiting confirmation">
+                                Marked donated on @_match.DonorMarkedDonatedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt"). The requester or a moderator will confirm once verified with the blood bank.
+                            </AppAlert>
+                            <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Loading="_busy" OnClick="() => _reportModalOpen = true">
+                                Report suspicious / fake request
+                            </AppButton>
+                        }
+                    </div>
+                }
+                else if (isFulfilled)
+                {
+                    <AppAlert Variant="AlertVariant.Success" Title="Donation confirmed">
+                        Thank you for donating! @_match.UnitsCredited unit(s) credited@(_match.ConfirmedAt is not null ? $" on {_match.ConfirmedAt.Value.ToLocalTime():MMM d, yyyy}" : ""). Your 56-day eligibility date has been updated on your dashboard.
+                    </AppAlert>
+                }
+                else if (!isRequestOpen)
                 {
                     <AppAlert Variant="AlertVariant.Warning" Title="Request no longer open">
                         This blood request is currently <strong>@_match.RequestStatus</strong> and no longer accepting new responses.
                     </AppAlert>
+                }
+
+                @if (isNotified)
+                {
+                    <div class="pt-1">
+                        <AppButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Loading="_busy" OnClick="() => _reportModalOpen = true">
+                            Report suspicious / fake request
+                        </AppButton>
+                    </div>
                 }
             </div>
         </AppCard>
@@ -144,14 +192,33 @@
     }
 </div>
 
+<Modal @bind-IsOpen="_reportModalOpen" Title="Report fake or suspicious request">
+    <ChildContent>
+        <p class="mb-3 text-sm text-ink-soft">
+            Tell our moderators why you suspect this blood request is fake, commercial (offering/demanding payment), or invalid.
+        </p>
+        <FormField Label="Reason" InputId="fake-report-reason" Required="true">
+            <textarea id="fake-report-reason" rows="3" class="form-input" @bind="_reportReason"
+                      placeholder="Describe what happened (at least 5 characters)..."></textarea>
+        </FormField>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _reportModalOpen = false">Cancel</AppButton>
+        <AppButton Variant="ButtonVariant.Danger" Loading="_busy" OnClick="SubmitFakeReportAsync">Submit report</AppButton>
+    </FooterContent>
+</Modal>
+
 @code {
     [Parameter] public Guid RequestId { get; set; }
 
     private DonorMatchedRequestViewModel? _match;
     private bool _loading = true;
     private bool _busy;
+    private bool _reportModalOpen;
+    private string _reportReason = string.Empty;
     private string? _error;
     private string? _actionError;
+    private string? _actionSuccess;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -191,6 +258,60 @@
             }
 
             await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task MarkDonatedAsync()
+    {
+        _busy = true;
+        _actionError = null;
+        _actionSuccess = null;
+
+        try
+        {
+            var (ok, err) = await DonorService.MarkDonatedAsync(RequestId.ToString());
+            if (!ok)
+            {
+                _actionError = err;
+                return;
+            }
+
+            _actionSuccess = "Marked as donated. The requester has been notified to confirm.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SubmitFakeReportAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        if (string.IsNullOrWhiteSpace(_reportReason) || _reportReason.Trim().Length < 5)
+        {
+            _actionError = "Please enter at least 5 characters explaining the issue.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var (ok, err) = await DonorService.ReportFakeRequestAsync(RequestId.ToString(), _reportReason);
+            if (!ok)
+            {
+                _actionError = err;
+                return;
+            }
+
+            _reportModalOpen = false;
+            _reportReason = string.Empty;
+            _actionSuccess = "Your report has been sent to our moderation team for review.";
         }
         finally
         {

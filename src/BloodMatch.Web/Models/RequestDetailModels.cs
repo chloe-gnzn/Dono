@@ -10,6 +10,9 @@ public sealed class RequesterRequestStats
     [JsonPropertyName("donors_accepted_count")]
     public int DonorsAcceptedCount { get; set; }
 
+    [JsonPropertyName("pending_confirmation_count")]
+    public int PendingConfirmationCount { get; set; }
+
     [JsonPropertyName("latest_decision")]
     public string? LatestDecision { get; set; }
 

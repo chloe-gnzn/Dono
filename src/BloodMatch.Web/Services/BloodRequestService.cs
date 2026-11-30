@@ -502,4 +502,79 @@ public sealed class BloodRequestService(
         {
         }
     }
+
+    public async Task<IReadOnlyList<FulfillmentClaimItem>> GetFulfillmentClaimsAsync(string requestId)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("get_request_fulfillment_claims", new { p_request_id = requestId });
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return [];
+            }
+
+            return JsonSerializer.Deserialize<List<FulfillmentClaimItem>>(resp.Content) ?? [];
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not load fulfillment claims for {RequestId}.", requestId);
+            return [];
+        }
+    }
+
+    public async Task<RequestActionResult> ConfirmFulfillmentAsync(string matchId, int units = 1)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("confirm_donor_fulfillment", new
+            {
+                p_match_id = matchId,
+                p_units = units
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return new RequestActionResult(false, "Empty response from server.");
+            }
+
+            var parsed = JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content);
+            return parsed is { Ok: true }
+                ? new RequestActionResult(true)
+                : new RequestActionResult(false, parsed?.Error ?? "Could not confirm donation.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to confirm donor fulfillment for match {MatchId}.", matchId);
+            return new RequestActionResult(false, "Unable to confirm donation right now.");
+        }
+    }
+
+    public async Task<RequestActionResult> ReportNoShowAsync(string requestId, string matchId, string reason)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("report_match_issue", new
+            {
+                p_request_id = requestId,
+                p_match_id = matchId,
+                p_report_type = "no_show",
+                p_reason = reason.Trim()
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return new RequestActionResult(false, "Empty response from server.");
+            }
+
+            var parsed = JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content);
+            return parsed is { Ok: true }
+                ? new RequestActionResult(true)
+                : new RequestActionResult(false, parsed?.Error ?? "Could not report donor no-show.");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to report no-show for match {MatchId}.", matchId);
+            return new RequestActionResult(false, "Unable to submit report right now.");
+        }
+    }
 }

@@ -197,4 +197,156 @@ public sealed class ModerationService(
             return new ModerationDecisionResult { Ok = false, Error = ex.Message };
         }
     }
+
+    public async Task<IReadOnlyList<FulfillmentClaimItem>> GetFulfillmentClaimsAsync(string requestId)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("get_request_fulfillment_claims", new { p_request_id = requestId });
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return [];
+            }
+
+            return JsonSerializer.Deserialize<List<FulfillmentClaimItem>>(resp.Content) ?? [];
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not load fulfillment claims for request {RequestId}.", requestId);
+            return [];
+        }
+    }
+
+    public async Task<IReadOnlyList<AbuseReportModel>> GetAbuseReportsForRequestAsync(string requestId)
+    {
+        try
+        {
+            var resp = await supabase
+                .From<AbuseReportModel>()
+                .Filter("request_id", Operator.Equals, requestId)
+                .Order("created_at", Ordering.Descending)
+                .Get();
+
+            return resp.Models;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not load abuse reports for {RequestId}.", requestId);
+            return [];
+        }
+    }
+
+    public async Task<FulfillmentRpcResult> ConfirmFulfillmentAsync(string matchId, int units = 1)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("confirm_donor_fulfillment", new
+            {
+                p_match_id = matchId,
+                p_units = units
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return new FulfillmentRpcResult { Ok = false, Error = "Empty response from server." };
+            }
+
+            return JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content)
+                ?? new FulfillmentRpcResult { Ok = false, Error = "Unable to parse confirmation result." };
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Moderator confirmation failed for match {MatchId}.", matchId);
+            return new FulfillmentRpcResult { Ok = false, Error = ex.Message };
+        }
+    }
+
+    public async Task<FulfillmentRpcResult> OverrideFulfillmentAsync(
+        string requestId,
+        int unitsFulfilled,
+        string newStatus,
+        string reason)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("moderator_override_fulfillment", new
+            {
+                p_request_id = requestId,
+                p_units_fulfilled = unitsFulfilled,
+                p_new_status = newStatus,
+                p_reason = reason.Trim()
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return new FulfillmentRpcResult { Ok = false, Error = "Empty response from server." };
+            }
+
+            return JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content)
+                ?? new FulfillmentRpcResult { Ok = false, Error = "Unable to parse override result." };
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Moderator fulfillment override failed for {RequestId}.", requestId);
+            return new FulfillmentRpcResult { Ok = false, Error = ex.Message };
+        }
+    }
+
+    public async Task<FulfillmentRpcResult> ReportIssueAsync(
+        string requestId,
+        string? matchId,
+        string reportType,
+        string reason)
+    {
+        try
+        {
+            var resp = await supabase.Rpc("report_match_issue", new
+            {
+                p_request_id = requestId,
+                p_match_id = string.IsNullOrWhiteSpace(matchId) ? null : matchId,
+                p_report_type = reportType,
+                p_reason = reason.Trim()
+            });
+
+            if (string.IsNullOrWhiteSpace(resp.Content))
+            {
+                return new FulfillmentRpcResult { Ok = false, Error = "Empty response from server." };
+            }
+
+            return JsonSerializer.Deserialize<FulfillmentRpcResult>(resp.Content)
+                ?? new FulfillmentRpcResult { Ok = false, Error = "Unable to parse report response." };
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to report issue for {RequestId}.", requestId);
+            return new FulfillmentRpcResult { Ok = false, Error = ex.Message };
+        }
+    }
+
+    public async Task<bool> ResolveAbuseReportAsync(string reportId, string status)
+    {
+        try
+        {
+            var report = await supabase
+                .From<AbuseReportModel>()
+                .Filter("id", Operator.Equals, reportId)
+                .Single();
+
+            if (report is null)
+            {
+                return false;
+            }
+
+            report.Status = status;
+            report.ResolvedBy = CurrentUserId;
+            report.ResolvedAt = DateTimeOffset.UtcNow;
+            await report.Update<AbuseReportModel>();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to resolve abuse report {ReportId}.", reportId);
+            return false;
+        }
+    }
 }
