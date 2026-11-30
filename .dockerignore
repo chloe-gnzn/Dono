@@ -1,0 +1,10 @@
+.git
+.github
+**/bin
+**/obj
+src/BloodMatch.Web/tools
+.local
+*.user
+*.suo
+*.log
+appsettings.Development.json

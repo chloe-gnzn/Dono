@@ -1,0 +1,81 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Tailwind CLI
+        run: |
+          chmod +x scripts/setup-tailwind.sh
+          ./scripts/setup-tailwind.sh
+
+      - name: Restore dependencies
+        run: dotnet restore BloodMatch.sln
+
+      - name: Build solution
+        run: dotnet build BloodMatch.sln --no-restore --configuration Release
+
+      - name: Run xUnit & bUnit tests
+        run: dotnet test BloodMatch.sln --no-build --configuration Release --verbosity normal
+
+      - name: Verify SQL migrations and RLS test files exist
+        run: |
+          ls -1 supabase/migrations/*.sql
+          test -f supabase/tests/matching_compatibility_test.sql
+          test -f supabase/tests/rls_security_test.sql
+
+  docker-build:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: ${{ github.event_name == 'push' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (and push on main push) Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+
+  deploy:
+    needs: docker-build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - name: Deploy webhook / cloud trigger placeholder
+        run: |
+          echo "Image built: ghcr.io/${{ github.repository }}:${{ github.sha }}"
+          echo "Configure your target platform deploy step (e.g., Render/Fly.io/Cloud Run webhook) using repository secrets."

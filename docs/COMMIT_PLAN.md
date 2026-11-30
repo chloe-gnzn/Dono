@@ -16,36 +16,36 @@ Progress tracker. Tick a box when the commit has been applied to the repo.
 - [x] 9. `feat(auth): role-based authorization`
 
 ## Phase 2: Entry flow
-- [ ] 10. `feat(ui): landing page`
-- [ ] 11. `feat(flow): role selection and consent forms`
+- [x] 10. `feat(ui): landing page`
+- [x] 11. `feat(flow): role selection and consent forms`
 
 ## Phase 3: Requester
-- [ ] 12. `feat(requester): dashboard`
-- [ ] 13. `feat(storage): private bucket and upload service`
-- [ ] 14. `feat(requester): create blood request form`
-- [ ] 15. `feat(requester): request detail and status tracker`
+- [x] 12. `feat(requester): dashboard`
+- [x] 13. `feat(storage): private bucket and upload service`
+- [x] 14. `feat(requester): create blood request form`
+- [x] 15. `feat(requester): request detail and status tracker`
 
 ## Phase 4: Moderator
-- [ ] 16. `feat(moderator): review queue`
-- [ ] 17. `feat(moderator): review detail with document viewer`
-- [ ] 18. `feat(moderator): approve / deny / request-info actions`
-- [ ] 19. `feat(admin): moderator management`
+- [x] 16. `feat(moderator): review queue`
+- [x] 17. `feat(moderator): review detail with document viewer`
+- [x] 18. `feat(moderator): approve / deny / request-info actions`
+- [x] 19. `feat(admin): moderator management`
 
 ## Phase 5: Donor
-- [ ] 20. `feat(donor): onboarding and donor profile`
-- [ ] 21. `feat(donor): dashboard`
+- [x] 20. `feat(donor): onboarding and donor profile`
+- [x] 21. `feat(donor): dashboard`
 
 ## Phase 6: Matching and broadcast
-- [ ] 22. `feat(db): compatible donor matching function`
-- [ ] 23. `feat(matching): auto-trigger on approval`
-- [ ] 24. `feat(notifications): outbox dispatcher and email`
-- [ ] 25. `feat(donor): respond to request`
+- [x] 22. `feat(db): compatible donor matching function`
+- [x] 23. `feat(matching): auto-trigger on approval`
+- [x] 24. `feat(notifications): outbox dispatcher and email`
+- [x] 25. `feat(donor): respond to request`
 
 ## Phase 7: Fulfillment
-- [ ] 26. `feat: fulfillment confirmation`
+- [x] 26. `feat: fulfillment confirmation`
 
 ## Phase 8: Hardening and release
-- [ ] 27. `feat(security): audit, rate limiting, and abuse controls`
-- [ ] 28. `test: unit and integration tests`
-- [ ] 29. `chore: error handling, logging, and accessibility pass`
-- [ ] 30. `chore: deployment and docs`
+- [x] 27. `feat(security): audit, rate limiting, and abuse controls`
+- [x] 28. `test: unit and integration tests`
+- [x] 29. `chore: error handling, logging, and accessibility pass`
+- [x] 30. `chore: deployment and docs`

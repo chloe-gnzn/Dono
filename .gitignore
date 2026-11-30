@@ -1,24 +1,64 @@
+# .NET build, publish, test, and diagnostic outputs
 [Bb]in/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
+*.log
+*.binlog
+publish/
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*/
+.local/
 
+# IDE & editor files
 .vs/
 .vscode/*
 !.vscode/extensions.json
 .idea/
 *.user
 *.suo
+*.userprefs
 *.DotSettings.user
+*.swp
+*.swo
+*~
 
+# Secrets, environment variables, certificates, and personal data exports
 .env
 .env.*
+!.env.example
 appsettings.*.local.json
+appsettings.Local.json
+appsettings.Production.json
+appsettings.Secrets.json
 secrets.json
+*.pfx
+*.pem
+*.key
+*.crt
+bloodmatch-personal-data-*.json
 
+# Tailwind standalone CLI binary and compiled output
 src/BloodMatch.Web/tools/*
 !src/BloodMatch.Web/tools/.gitkeep
 src/BloodMatch.Web/wwwroot/css/app.css
 
+# Supabase local CLI artifacts
+supabase/.temp/
+supabase/.branches/
+supabase/config.local.toml
+
+# Local archive bundles
+*.zip
+
+# OS metadata
 .DS_Store
+.AppleDouble
+.LSOverride
+._*
+Desktop.ini
 Thumbs.db
