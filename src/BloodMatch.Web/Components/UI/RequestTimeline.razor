@@ -1,0 +1,130 @@
+@* Visual 5-step timeline: Submitted -> Under review -> Approved -> Donors notified -> Fulfilled *@
+
+<div class="space-y-4">
+    @if (Status == RequestStatus.Draft)
+    {
+        <AppAlert Variant="AlertVariant.Info" Title="Draft saved">
+            This request has not been submitted yet. Review and submit it so moderators can verify your hospital slip.
+        </AppAlert>
+    }
+    else if (Status == RequestStatus.Denied)
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Request denied">
+            This request was not approved by moderation. Review the feedback below or submit a new request with updated documentation.
+        </AppAlert>
+    }
+    else if (Status == RequestStatus.Cancelled)
+    {
+        <AppAlert Variant="AlertVariant.Warning" Title="Request cancelled">
+            This request was cancelled and is no longer active.
+        </AppAlert>
+    }
+    else if (Status == RequestStatus.Expired)
+    {
+        <AppAlert Variant="AlertVariant.Warning" Title="Request expired">
+            The needed-by window has passed without full fulfillment.
+        </AppAlert>
+    }
+
+    <ol class="grid gap-3 sm:grid-cols-5" aria-label="Request progress timeline">
+        @for (var i = 0; i < StageNames.Length; i++)
+        {
+            var stageIndex = i + 1;
+            var isDone = IsStageComplete(stageIndex);
+            var isCurrent = IsStageCurrent(stageIndex);
+
+            <li class="@CardClass(isDone, isCurrent)">
+                <div class="flex items-center gap-2.5">
+                    <span class="@DotClass(isDone, isCurrent)" aria-hidden="true">
+                        @(isDone ? "✓" : stageIndex.ToString())
+                    </span>
+                    <span class="font-heading text-xs font-bold text-ink">@StageNames[i]</span>
+                </div>
+            </li>
+        }
+    </ol>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RequestStatus Status { get; set; }
+    [Parameter] public int DonorsNotifiedCount { get; set; }
+
+    private static readonly string[] StageNames =
+    [
+        "Submitted",
+        "Under review",
+        "Approved",
+        "Donors notified",
+        "Fulfilled"
+    ];
+
+    private int ActiveStage => Status switch
+    {
+        RequestStatus.Draft => 0,
+        RequestStatus.PendingVerification => 2,
+        RequestStatus.Approved => DonorsNotifiedCount > 0 ? 4 : 3,
+        RequestStatus.Matching => 4,
+        RequestStatus.Fulfilled => 5,
+        RequestStatus.Denied => 2,
+        RequestStatus.Expired => DonorsNotifiedCount > 0 ? 4 : 3,
+        RequestStatus.Cancelled => 1,
+        _ => 1
+    };
+
+    private bool IsTerminalInterrupted => Status is RequestStatus.Denied or RequestStatus.Cancelled or RequestStatus.Expired;
+
+    private bool IsStageComplete(int stageIndex)
+    {
+        if (Status == RequestStatus.Fulfilled)
+        {
+            return true;
+        }
+
+        if (Status == RequestStatus.Draft)
+        {
+            return false;
+        }
+
+        return stageIndex < ActiveStage;
+    }
+
+    private bool IsStageCurrent(int stageIndex)
+    {
+        if (Status == RequestStatus.Draft || Status == RequestStatus.Fulfilled)
+        {
+            return false;
+        }
+
+        return stageIndex == ActiveStage && !IsTerminalInterrupted;
+    }
+
+    private static string CardClass(bool isDone, bool isCurrent)
+    {
+        if (isDone)
+        {
+            return "rounded-xl border border-emerald-300 bg-emerald-50/70 px-3 py-2.5";
+        }
+
+        if (isCurrent)
+        {
+            return "rounded-xl border-2 border-brand-600 bg-white px-3 py-2.5 shadow-sm";
+        }
+
+        return "rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 opacity-75";
+    }
+
+    private static string DotClass(bool isDone, bool isCurrent)
+    {
+        if (isDone)
+        {
+            return "flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white";
+        }
+
+        if (isCurrent)
+        {
+            return "flex h-6 w-6 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-extrabold text-white";
+        }
+
+        return "flex h-6 w-6 flex-none items-center justify-center rounded-full bg-ink/10 text-xs font-bold text-ink-soft";
+    }
+}

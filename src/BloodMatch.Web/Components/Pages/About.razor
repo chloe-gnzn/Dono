@@ -1,0 +1,21 @@
+@page "/about"
+
+<PageTitle>About - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-4xl space-y-8 px-4 py-12">
+    <AppCard Offset="true" Title="About BloodMatch" Subtitle="A secure, non-commercial blood matching intermediary">
+        <div class="space-y-4 text-sm text-ink-soft">
+            <p>
+                BloodMatch connects families in urgent need of specific blood components with compatible volunteer donors in their area.
+            </p>
+            <p>
+                Unlike public social-media posts that expose patient names, phone numbers, and medical details, BloodMatch separates private patient data from anonymized donor alerts and requires moderator verification on every request.
+            </p>
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-3">
+            <AppButton Href="/start/requester">I need blood</AppButton>
+            <AppButton Variant="ButtonVariant.Outline" Href="/start/donor">I want to donate</AppButton>
+        </div>
+    </AppCard>
+</div>

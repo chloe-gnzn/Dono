@@ -1,0 +1,161 @@
+@page "/requester"
+@attribute [Authorize(Policy = AuthPolicies.RequesterOnly)]
+@inject BloodRequestService RequestService
+
+<PageTitle>My blood requests - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-6xl space-y-6 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Requester portal</p>
+            <h1 class="mt-1">My blood requests</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Track verification status, donor notifications, and fulfillment progress.
+            </p>
+        </div>
+
+        <AppButton Href="/requester/new">New request</AppButton>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Could not load requests">@_error</AppAlert>
+    }
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-6 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading your requests...</span>
+            </div>
+        </AppCard>
+    }
+    else if (_requests.Count == 0)
+    {
+        <AppCard Offset="true" Title="No blood requests yet" Subtitle="Submit a verified hospital request to reach compatible volunteer donors.">
+            <p class="text-sm text-ink-soft">
+                Patient identities stay private and are reviewed only by trusted moderators before matching donors are notified.
+            </p>
+            <div class="mt-6">
+                <AppButton Href="/requester/new">Create your first request</AppButton>
+            </div>
+        </AppCard>
+    }
+    else
+    {
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="@FilterClass("all")" @onclick='() => _filter = "all"'>
+                All (@_requests.Count)
+            </button>
+            <button type="button" class="@FilterClass("open")" @onclick='() => _filter = "open"'>
+                Active (@_requests.Count(r => BloodRequestLabels.IsOpenStatus(r.ToRequestStatus())))
+            </button>
+            <button type="button" class="@FilterClass("fulfilled")" @onclick='() => _filter = "fulfilled"'>
+                Fulfilled (@_requests.Count(r => r.ToRequestStatus() == RequestStatus.Fulfilled))
+            </button>
+            <button type="button" class="@FilterClass("closed")" @onclick='() => _filter = "closed"'>
+                Closed (@_requests.Count(r => r.ToRequestStatus() is RequestStatus.Denied or RequestStatus.Expired or RequestStatus.Cancelled))
+            </button>
+        </div>
+
+        @if (!FilteredRequests.Any())
+        {
+            <AppCard>
+                <p class="text-sm text-ink-soft">No requests match this filter.</p>
+            </AppCard>
+        }
+        else
+        {
+            <div class="grid gap-4">
+                @foreach (var req in FilteredRequests)
+                {
+                    var status = req.ToRequestStatus();
+
+                    <AppCard>
+                        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                            <div class="space-y-2">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <span class="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">@req.PublicRef</span>
+                                    <RequestStatusBadge Status="status" />
+                                    <AppBadge Variant="@UrgencyVariant(req.Urgency)">@BloodRequestLabels.FormatUrgency(req.Urgency)</AppBadge>
+                                </div>
+
+                                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                    <h2 class="!text-lg">
+                                        <span class="text-brand-600">@req.BloodTypeNeeded</span>
+                                        &middot; @BloodRequestLabels.FormatComponent(req.Component)
+                                    </h2>
+                                    <span class="text-sm font-medium text-ink-soft">
+                                        @req.UnitsFulfilled / @req.UnitsNeeded unit(s) fulfilled
+                                    </span>
+                                </div>
+
+                                <p class="text-sm text-ink-soft">
+                                    <strong class="text-ink">@req.HospitalName</strong> &middot; @req.City, @req.Province
+                                    &middot; Needed by <strong class="text-ink">@req.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</strong>
+                                </p>
+                            </div>
+
+                            <div class="flex flex-none items-center gap-3">
+                                <AppButton Variant="ButtonVariant.Outline"
+                                           Size="ButtonSize.Small"
+                                           Href="@($"/requester/requests/{req.Id}")">
+                                    View details
+                                </AppButton>
+                            </div>
+                        </div>
+                    </AppCard>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<BloodRequestModel> _requests = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _filter = "all";
+
+    private IEnumerable<BloodRequestModel> FilteredRequests => _filter switch
+    {
+        "open" => _requests.Where(r => BloodRequestLabels.IsOpenStatus(r.ToRequestStatus())),
+        "fulfilled" => _requests.Where(r => r.ToRequestStatus() == RequestStatus.Fulfilled),
+        "closed" => _requests.Where(r => r.ToRequestStatus() is RequestStatus.Denied or RequestStatus.Expired or RequestStatus.Cancelled),
+        _ => _requests
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        var (requests, error) = await RequestService.GetMyRequestsAsync();
+        _requests = requests;
+        _error = error;
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private string FilterClass(string key) => _filter == key
+        ? "btn btn-sm btn-primary"
+        : "btn btn-sm btn-outline";
+
+    private static BadgeVariant UrgencyVariant(string? urgency) => urgency?.Trim().ToLowerInvariant() switch
+    {
+        "critical" => BadgeVariant.Danger,
+        "urgent" => BadgeVariant.Warning,
+        _ => BadgeVariant.Neutral
+    };
+}

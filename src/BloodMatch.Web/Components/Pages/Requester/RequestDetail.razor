@@ -1,0 +1,687 @@
+@page "/requester/requests/{RequestId:guid}"
+@attribute [Authorize(Policy = AuthPolicies.RequesterOnly)]
+@inject BloodRequestService RequestService
+@inject DocumentService DocumentService
+@inject IJSRuntime JS
+
+<PageTitle>Request details - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-4xl space-y-6 px-4 py-10">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/requester">
+            &larr; Back to my requests
+        </AppButton>
+
+        @if (_bundle is not null)
+        {
+            <span class="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">
+                @_bundle.Request.PublicRef
+            </span>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <AppCard>
+            <div class="flex items-center gap-3 py-8 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Loading request details...</span>
+            </div>
+        </AppCard>
+    }
+    else if (!string.IsNullOrWhiteSpace(_loadError) || _bundle is null)
+    {
+        <AppAlert Variant="AlertVariant.Danger" Title="Request unavailable">
+            @(_loadError ?? "Could not find this request.")
+        </AppAlert>
+    }
+    else
+    {
+        var req = _bundle.Request;
+        var status = req.ToRequestStatus();
+        var isPendingOrDraft = status is RequestStatus.Draft or RequestStatus.PendingVerification;
+        var isActiveMatched = status is RequestStatus.Approved or RequestStatus.Matching;
+        var progressPct = req.UnitsNeeded > 0
+            ? Math.Min(100, (int)Math.Round(req.UnitsFulfilled * 100.0 / req.UnitsNeeded))
+            : 0;
+
+        <AppCard Offset="true">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="font-mono text-xs font-bold uppercase tracking-wider text-brand-600">@req.PublicRef</span>
+                        <RequestStatusBadge Status="status" />
+                        <AppBadge Variant="@UrgencyVariant(req.Urgency)">@BloodRequestLabels.FormatUrgency(req.Urgency)</AppBadge>
+                    </div>
+                    <h1 class="mt-2 !text-2xl md:!text-3xl">
+                        <span class="text-brand-600">@req.BloodTypeNeeded</span> &middot; @BloodRequestLabels.FormatComponent(req.Component)
+                    </h1>
+                    <p class="mt-1 text-sm text-ink-soft">
+                        <strong class="text-ink">@req.HospitalName</strong> &middot; @req.City, @req.Province
+                    </p>
+                </div>
+
+                <div class="text-left sm:text-right">
+                    <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Needed by</p>
+                    <p class="text-sm font-bold text-ink">@req.NeededBy.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</p>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <RequestTimeline Status="status" DonorsNotifiedCount="_bundle.Stats.DonorsNotifiedCount" />
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_actionError))
+            {
+                <div class="mt-5">
+                    <AppAlert Variant="AlertVariant.Danger">@_actionError</AppAlert>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_actionSuccess))
+            {
+                <div class="mt-5">
+                    <AppAlert Variant="AlertVariant.Success">@_actionSuccess</AppAlert>
+                </div>
+            }
+
+            <div class="mt-6 flex flex-wrap gap-3 border-t border-ink/10 pt-5">
+                @if (status == RequestStatus.Draft)
+                {
+                    <AppButton Loading="_busy" OnClick="SubmitDraftAsync">Submit for verification</AppButton>
+                }
+
+                @if (isPendingOrDraft)
+                {
+                    <AppButton Variant="ButtonVariant.Outline"
+                               Disabled="_busy"
+                               OnClick="ToggleEditMode">
+                        @(_editing ? "Cancel editing" : "Edit request")
+                    </AppButton>
+
+                    <AppButton Variant="ButtonVariant.Danger"
+                               Disabled="_busy"
+                               OnClick="() => _cancelModalOpen = true">
+                        Cancel request
+                    </AppButton>
+                }
+
+                @if (isActiveMatched)
+                {
+                    <AppButton Loading="_busy" OnClick="MarkFulfilledAsync">
+                        Mark fulfilled
+                    </AppButton>
+                }
+
+                @if (isActiveMatched || status == RequestStatus.Fulfilled)
+                {
+                    <AppButton Variant="ButtonVariant.Outline"
+                               Disabled="_busy || req.UnitsNeeded >= 20"
+                               OnClick="() => _moreUnitsModalOpen = true">
+                        Need more units
+                    </AppButton>
+                }
+            </div>
+        </AppCard>
+
+        @if (!string.IsNullOrWhiteSpace(_bundle.Stats.LatestDecision))
+        {
+            <AppAlert Variant="@ReviewAlertVariant(_bundle.Stats.LatestDecision)"
+                      Title="@($"Moderator review: {_bundle.Stats.LatestDecision}")">
+                <p>
+                    @(_bundle.Stats.LatestReason ?? "No additional moderator notes.")
+                </p>
+                @if (_bundle.Stats.LatestReviewedAt is not null)
+                {
+                    <p class="mt-1 text-xs opacity-80">
+                        Reviewed @_bundle.Stats.LatestReviewedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                    </p>
+                }
+            </AppAlert>
+        }
+
+        <div class="grid gap-6 md:grid-cols-2">
+            <AppCard Title="Matching &amp; fulfillment" Subtitle="Donor identities remain private.">
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="rounded-xl bg-aqua-50 p-4">
+                            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Donors notified</p>
+                            <p class="mt-1 font-heading text-2xl font-extrabold text-ink">@_bundle.Stats.DonorsNotifiedCount</p>
+                            <p class="text-xs text-ink-soft">@_bundle.Stats.DonorsAcceptedCount responded</p>
+                        </div>
+
+                        <div class="rounded-xl bg-brand-50 p-4">
+                            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Units fulfilled</p>
+                            <p class="mt-1 font-heading text-2xl font-extrabold text-brand-700">
+                                @req.UnitsFulfilled <span class="text-base font-bold text-ink-soft">/ @req.UnitsNeeded</span>
+                            </p>
+                            <p class="text-xs text-ink-soft">@progressPct% complete</p>
+                        </div>
+                    </div>
+
+                    <div class="h-2.5 w-full overflow-hidden rounded-full bg-ink/10" role="progressbar"
+                         aria-valuenow="@progressPct" aria-valuemin="0" aria-valuemax="100">
+                        <div class="h-full rounded-full bg-brand-600 transition-all" style="width: @($"{progressPct}%")"></div>
+                    </div>
+                </div>
+            </AppCard>
+
+            <AppCard Title="Private patient details" Subtitle="Visible only to you and verified moderators.">
+                @if (_bundle.PrivateInfo is null)
+                {
+                    <p class="text-sm text-ink-soft">No private patient details recorded.</p>
+                }
+                else
+                {
+                    <dl class="space-y-2 text-sm">
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Patient</dt>
+                            <dd class="font-semibold text-ink">@_bundle.PrivateInfo.PatientName</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Relationship</dt>
+                            <dd class="font-semibold text-ink">@_bundle.PrivateInfo.PatientRelationship</dd>
+                        </div>
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-ink-soft">Contact</dt>
+                            <dd class="font-semibold text-ink">@_bundle.PrivateInfo.ContactNumber</dd>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_bundle.PrivateInfo.WardRoom))
+                        {
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-ink-soft">Ward / Room</dt>
+                                <dd class="font-semibold text-ink">@_bundle.PrivateInfo.WardRoom</dd>
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_bundle.PrivateInfo.Notes))
+                        {
+                            <div class="border-t border-ink/10 pt-2">
+                                <dt class="text-xs font-bold uppercase tracking-wider text-ink-soft">Notes</dt>
+                                <dd class="mt-1 text-ink-soft">@_bundle.PrivateInfo.Notes</dd>
+                            </div>
+                        }
+                    </dl>
+                }
+            </AppCard>
+        </div>
+
+        @if (_editing && isPendingOrDraft)
+        {
+            <AppCard Title="Edit pending request" Subtitle="Changes are allowed only while draft or pending verification.">
+                <EditForm Model="_editInput" OnValidSubmit="SaveEditAsync" FormName="edit-blood-request">
+                    <DataAnnotationsValidator />
+
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <FormField Label="Blood type needed" InputId="edit-bt" Required="true">
+                            <InputSelect id="edit-bt" class="form-input" @bind-Value="_editInput.BloodTypeNeeded">
+                                @foreach (var bt in BloodRequestLabels.BloodTypes)
+                                {
+                                    <option value="@bt">@bt</option>
+                                }
+                            </InputSelect>
+                        </FormField>
+
+                        <FormField Label="Component" InputId="edit-comp" Required="true">
+                            <InputSelect id="edit-comp" class="form-input" @bind-Value="_editInput.Component">
+                                @foreach (var c in BloodRequestLabels.Components)
+                                {
+                                    <option value="@c.Value">@c.Label</option>
+                                }
+                            </InputSelect>
+                        </FormField>
+
+                        <FormField Label="Units needed" InputId="edit-units" Required="true">
+                            <InputNumber id="edit-units" class="form-input" @bind-Value="_editInput.UnitsNeeded" min="1" max="20" />
+                            <ValidationMessage For="() => _editInput.UnitsNeeded" />
+                        </FormField>
+
+                        <FormField Label="Urgency" InputId="edit-urgency" Required="true">
+                            <InputSelect id="edit-urgency" class="form-input" @bind-Value="_editInput.Urgency">
+                                @foreach (var u in BloodRequestLabels.Urgencies)
+                                {
+                                    <option value="@u.Value">@u.Label</option>
+                                }
+                            </InputSelect>
+                        </FormField>
+
+                        <FormField Label="Hospital name" InputId="edit-hosp" Required="true" Class="md:col-span-2">
+                            <InputText id="edit-hosp" class="form-input" @bind-Value="_editInput.HospitalName" />
+                            <ValidationMessage For="() => _editInput.HospitalName" />
+                        </FormField>
+
+                        <FormField Label="Province" InputId="edit-prov" Required="true">
+                            <InputText id="edit-prov" class="form-input" @bind-Value="_editInput.Province" />
+                            <ValidationMessage For="() => _editInput.Province" />
+                        </FormField>
+
+                        <FormField Label="City" InputId="edit-city" Required="true">
+                            <InputText id="edit-city" class="form-input" @bind-Value="_editInput.City" />
+                            <ValidationMessage For="() => _editInput.City" />
+                        </FormField>
+
+                        <FormField Label="Patient name" InputId="edit-pname" Required="true">
+                            <InputText id="edit-pname" class="form-input" @bind-Value="_editInput.PatientName" />
+                            <ValidationMessage For="() => _editInput.PatientName" />
+                        </FormField>
+
+                        <FormField Label="Relationship" InputId="edit-rel" Required="true">
+                            <InputText id="edit-rel" class="form-input" @bind-Value="_editInput.PatientRelationship" />
+                            <ValidationMessage For="() => _editInput.PatientRelationship" />
+                        </FormField>
+
+                        <FormField Label="Ward / Room" InputId="edit-ward">
+                            <InputText id="edit-ward" class="form-input" @bind-Value="_editInput.WardRoom" />
+                        </FormField>
+
+                        <FormField Label="Contact number" InputId="edit-contact" Required="true">
+                            <InputText id="edit-contact" class="form-input" @bind-Value="_editInput.ContactNumber" />
+                            <ValidationMessage For="() => _editInput.ContactNumber" />
+                        </FormField>
+
+                        <FormField Label="Notes" InputId="edit-notes" Class="md:col-span-2">
+                            <InputTextArea id="edit-notes" class="form-input" rows="2" @bind-Value="_editInput.Notes" />
+                        </FormField>
+                    </div>
+
+                    <div class="mt-6 flex justify-end gap-3">
+                        <AppButton Variant="ButtonVariant.Ghost" Disabled="_busy" OnClick="() => _editing = false">Cancel</AppButton>
+                        <AppButton Type="submit" Loading="_busy">Save changes</AppButton>
+                    </div>
+                </EditForm>
+            </AppCard>
+        }
+
+        <AppCard Title="Uploaded hospital request documents" Subtitle="Stored in a private bucket; links expire in 5 minutes.">
+            @if (_bundle.Documents.Count == 0)
+            {
+                <p class="text-sm text-ink-soft">No documents attached yet.</p>
+            }
+            else
+            {
+                <ul class="divide-y divide-ink/10">
+                    @foreach (var doc in _bundle.Documents)
+                    {
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                            <div>
+                                <p class="font-medium text-ink">@Path.GetFileName(doc.StoragePath)</p>
+                                <p class="text-xs text-ink-soft">Uploaded @doc.UploadedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</p>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <AppButton Variant="ButtonVariant.Outline"
+                                           Size="ButtonSize.Small"
+                                           Disabled="_busy"
+                                           OnClick="() => OpenSignedDocumentAsync(doc)">
+                                    Open
+                                </AppButton>
+
+                                @if (isPendingOrDraft)
+                                {
+                                    <AppButton Variant="ButtonVariant.Ghost"
+                                               Size="ButtonSize.Small"
+                                               Disabled="_busy"
+                                               OnClick="() => DeleteDocumentAsync(doc)">
+                                        Remove
+                                    </AppButton>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @if (isPendingOrDraft)
+            {
+                <div class="mt-4 border-t border-ink/10 pt-4">
+                    <label for="detail-doc-upload" class="form-label">Add another photo or PDF (optional)</label>
+                    <input id="detail-doc-upload"
+                           @ref="_extraFileRef"
+                           type="file"
+                           accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+                           class="block w-full text-sm text-ink-soft file:mr-4 file:rounded-full file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-xs file:font-bold file:uppercase file:tracking-wider file:text-white hover:file:bg-brand-700"
+                           @onchange="UploadExtraDocumentAsync" />
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(_signedPreviewUrl))
+            {
+                <div class="mt-5 rounded-xl border border-ink/10 bg-aqua-50/40 p-4">
+                    <div class="mb-2 flex items-center justify-between">
+                        <a class="link text-xs" href="@_signedPreviewUrl" target="_blank" rel="noopener noreferrer">
+                            Open in new tab &nearr;
+                        </a>
+                        <button type="button" class="text-xs text-ink-soft hover:text-ink" @onclick="() => _signedPreviewUrl = null">
+                            Close preview
+                        </button>
+                    </div>
+                    @if (_signedPreviewIsPdf)
+                    {
+                        <p class="text-xs text-ink-soft">Use the link above to view the PDF in a new browser tab.</p>
+                    }
+                    else
+                    {
+                        <img src="@_signedPreviewUrl" alt="Uploaded request document" class="max-h-96 w-full rounded-lg bg-white object-contain" />
+                    }
+                </div>
+            }
+        </AppCard>
+    }
+</div>
+
+<Modal @bind-IsOpen="_cancelModalOpen" Title="Cancel this blood request?">
+    <ChildContent>
+        <p>Cancelling closes this request permanently. Only cancel if the request is no longer needed or was created by mistake.</p>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _cancelModalOpen = false">Keep request</AppButton>
+        <AppButton Variant="ButtonVariant.Danger" Loading="_busy" OnClick="ConfirmCancelAsync">Yes, cancel request</AppButton>
+    </FooterContent>
+</Modal>
+
+<Modal @bind-IsOpen="_moreUnitsModalOpen" Title="Need more blood units?">
+    <ChildContent>
+        <p class="mb-4">Add additional units needed. If this request was marked fulfilled, it will reopen for matching.</p>
+        <FormField Label="Additional units to add" InputId="add-units-input" Hint="1 to 10 additional units (total max 20).">
+            <input id="add-units-input" type="number" min="1" max="10" class="form-input" @bind="_additionalUnits" />
+        </FormField>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Variant="ButtonVariant.Ghost" OnClick="() => _moreUnitsModalOpen = false">Cancel</AppButton>
+        <AppButton Loading="_busy" OnClick="ConfirmMoreUnitsAsync">Add @_additionalUnits unit(s)</AppButton>
+    </FooterContent>
+</Modal>
+
+@code {
+    [Parameter] public Guid RequestId { get; set; }
+
+    private BloodRequestDetailBundle? _bundle;
+    private BloodRequestFormInput _editInput = new();
+    private ElementReference _extraFileRef;
+
+    private bool _loading = true;
+    private bool _busy;
+    private bool _editing;
+    private bool _cancelModalOpen;
+    private bool _moreUnitsModalOpen;
+    private int _additionalUnits = 1;
+
+    private string? _loadError;
+    private string? _actionError;
+    private string? _actionSuccess;
+    private string? _signedPreviewUrl;
+    private bool _signedPreviewIsPdf;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        var (bundle, error) = await RequestService.GetRequestDetailAsync(RequestId.ToString());
+        _bundle = bundle;
+        _loadError = error;
+
+        if (bundle is not null)
+        {
+            PopulateEditModel(bundle);
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private void PopulateEditModel(BloodRequestDetailBundle bundle)
+    {
+        var r = bundle.Request;
+        var p = bundle.PrivateInfo;
+        _editInput = new BloodRequestFormInput
+        {
+            BloodTypeNeeded = r.BloodTypeNeeded,
+            Component = r.Component,
+            UnitsNeeded = r.UnitsNeeded,
+            Urgency = r.Urgency,
+            NeededByLocal = r.NeededBy.ToLocalTime().DateTime,
+            HospitalName = r.HospitalName,
+            City = r.City,
+            Province = r.Province,
+            PatientName = p?.PatientName ?? string.Empty,
+            PatientRelationship = p?.PatientRelationship ?? string.Empty,
+            WardRoom = p?.WardRoom,
+            ContactNumber = p?.ContactNumber ?? string.Empty,
+            Notes = p?.Notes
+        };
+    }
+
+    private void ToggleEditMode()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        if (!_editing && _bundle is not null)
+        {
+            PopulateEditModel(_bundle);
+        }
+
+        _editing = !_editing;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await RequestService.UpdatePendingRequestAsync(RequestId.ToString(), _editInput);
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _editing = false;
+            _actionSuccess = "Request details updated.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SubmitDraftAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await RequestService.SubmitDraftAsync(RequestId.ToString());
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _actionSuccess = "Request submitted for moderator verification.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmCancelAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await RequestService.CancelRequestAsync(RequestId.ToString());
+            _cancelModalOpen = false;
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _editing = false;
+            _actionSuccess = "Request cancelled.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task MarkFulfilledAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await RequestService.MarkFulfilledAsync(RequestId.ToString());
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _actionSuccess = "Request marked as fulfilled.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmMoreUnitsAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var result = await RequestService.RequestAdditionalUnitsAsync(RequestId.ToString(), _additionalUnits);
+            _moreUnitsModalOpen = false;
+            if (!result.Succeeded)
+            {
+                _actionError = result.ErrorMessage;
+                return;
+            }
+
+            _actionSuccess = $"Added {_additionalUnits} unit(s) to your request.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenSignedDocumentAsync(RequestDocumentModel doc)
+    {
+        _actionError = null;
+        var (url, error) = await DocumentService.GetSignedUrlAsync(doc.StoragePath);
+        if (error is not null || string.IsNullOrWhiteSpace(url))
+        {
+            _actionError = error ?? "Unable to open document.";
+            return;
+        }
+
+        _signedPreviewUrl = url;
+        _signedPreviewIsPdf = doc.StoragePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task DeleteDocumentAsync(RequestDocumentModel doc)
+    {
+        _actionError = null;
+        _busy = true;
+
+        try
+        {
+            var (ok, error) = await DocumentService.DeleteAsync(doc);
+            if (!ok)
+            {
+                _actionError = error;
+                return;
+            }
+
+            _signedPreviewUrl = null;
+            _actionSuccess = "Document removed.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadExtraDocumentAsync()
+    {
+        _actionError = null;
+        _actionSuccess = null;
+        _busy = true;
+
+        try
+        {
+            var prepared = await JS.InvokeAsync<PreparedDocumentPayload>(
+                "bloodMatchDocuments.prepareSelectedFile",
+                _extraFileRef,
+                1600,
+                0.82);
+
+            if (!prepared.Ok || string.IsNullOrWhiteSpace(prepared.Base64Data))
+            {
+                _actionError = prepared.ErrorMessage ?? "Could not process selected file.";
+                return;
+            }
+
+            var bytes = Convert.FromBase64String(prepared.Base64Data);
+            var upload = await DocumentService.UploadAsync(RequestId.ToString(), prepared.FileName, bytes);
+            if (!upload.Succeeded)
+            {
+                _actionError = upload.ErrorMessage;
+                return;
+            }
+
+            _actionSuccess = "Document uploaded.";
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static BadgeVariant UrgencyVariant(string? urgency) => urgency?.Trim().ToLowerInvariant() switch
+    {
+        "critical" => BadgeVariant.Danger,
+        "urgent" => BadgeVariant.Warning,
+        _ => BadgeVariant.Neutral
+    };
+
+    private static AlertVariant ReviewAlertVariant(string decision) => decision.Trim().ToLowerInvariant() switch
+    {
+        "approved" => AlertVariant.Success,
+        "denied" => AlertVariant.Danger,
+        _ => AlertVariant.Warning
+    };
+}

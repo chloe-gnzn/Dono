@@ -5,7 +5,6 @@
     <nav class="mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-3" aria-label="Main">
         <BrandLogo />
 
-        @* Desktop links *@
         <ul class="hidden items-center gap-7 md:flex">
             <li>
                 <NavLink href="/"
@@ -97,7 +96,6 @@
             </AuthorizeView>
         </ul>
 
-        @* Desktop actions *@
         <div class="hidden items-center gap-3 md:flex">
             <AuthorizeView>
                 <Authorized>
@@ -110,12 +108,11 @@
                 </Authorized>
                 <NotAuthorized>
                     <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/login">Log in</AppButton>
-                    <AppButton Size="ButtonSize.Small" Href="/register">Get started</AppButton>
+                    <AppButton Size="ButtonSize.Small" Href="/start">Get started</AppButton>
                 </NotAuthorized>
             </AuthorizeView>
         </div>
 
-        @* Mobile menu button *@
         <button type="button"
                 class="-mr-2 rounded-lg p-2 text-ink hover:bg-ink/5 md:hidden"
                 aria-label="Toggle menu"
@@ -135,7 +132,6 @@
         </button>
     </nav>
 
-    @* Mobile panel *@
     @if (_menuOpen)
     {
         <div id="mobile-menu" class="border-t border-ink/10 bg-white px-4 pb-5 pt-2 md:hidden">
@@ -248,7 +244,7 @@
                         </AppButton>
                     </Authorized>
                     <NotAuthorized>
-                        <AppButton FullWidth="true" Href="/register">Get started</AppButton>
+                        <AppButton FullWidth="true" Href="/start">Get started</AppButton>
                         <AppButton Variant="ButtonVariant.Outline" FullWidth="true" Href="/login">Log in</AppButton>
                     </NotAuthorized>
                 </AuthorizeView>

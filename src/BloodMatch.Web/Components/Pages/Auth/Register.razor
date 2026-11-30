@@ -1,20 +1,44 @@
 @page "/register"
 @inject AuthService AuthService
+@inject ConsentService ConsentService
+@inject RoleRedirectService RoleRedirect
 @inject NavigationManager Nav
 
 <PageTitle>Create account - BloodMatch</PageTitle>
 
-<div class="mx-auto max-w-2xl px-4 py-12">
-    <AppCard Offset="true" Title="Create your BloodMatch account" Subtitle="Join as a family requester or a volunteer blood donor.">
-        @if (_confirmedPending)
+<div class="mx-auto max-w-2xl px-4 py-10 md:py-12">
+    <OnboardingStepper CurrentStep="3" />
+
+    <AppCard Offset="true" Title="Create your BloodMatch account" Subtitle="@($"Completing registration as {_model.Role}.")">
+        @if (_checkingConsent)
+        {
+            <div class="flex items-center gap-3 py-6 text-sm text-ink-soft">
+                <Spinner Size="SpinnerSize.Small" />
+                <span>Verifying accepted consent agreements...</span>
+            </div>
+        }
+        else if (_confirmedPending)
         {
             <AppAlert Variant="AlertVariant.Success" Title="Check your email">
-                <p>We sent a confirmation link to <strong>@_model.Email</strong>. Open the link in your inbox to activate your account before signing in.</p>
+                <p>We sent a confirmation link to <strong>@_model.Email</strong>. Your consent acceptance has been saved with your signup.</p>
             </AppAlert>
 
             <div class="mt-6 flex flex-wrap gap-3">
                 <AppButton Href="/login">Go to login</AppButton>
                 <AppButton Variant="ButtonVariant.Outline" Href="/">Back to home</AppButton>
+            </div>
+        }
+        else if (!_hasConsent)
+        {
+            <AppAlert Variant="AlertVariant.Warning" Title="Consent required before registration">
+                <p>
+                    You must review and accept the Data Privacy Act (RA 10173), Non-Commercial (RA 7719), and role-specific declaration before creating a <strong>@_model.Role</strong> account.
+                </p>
+            </AppAlert>
+
+            <div class="mt-6 flex flex-wrap gap-3">
+                <AppButton Href="@StartRoleHref">Review &amp; accept consent</AppButton>
+                <AppButton Variant="ButtonVariant.Outline" Href="/start">Choose another role</AppButton>
             </div>
         }
         else
@@ -26,29 +50,18 @@
                 </div>
             }
 
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <AppBadge Variant="BadgeVariant.Success" Dot="true">Consents accepted</AppBadge>
+                    <span class="text-ink-soft">Role: <strong class="text-ink">@_model.Role</strong></span>
+                </div>
+                <a class="link" href="/start">Change role or review consent</a>
+            </div>
+
             <EditForm Model="_model" OnValidSubmit="SubmitAsync" FormName="register-form">
                 <DataAnnotationsValidator />
 
                 <div class="space-y-5">
-                    <div>
-                        <p class="form-label">I am joining as <span class="text-brand-600">*</span></p>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <button type="button"
-                                    class="@RoleCardClass(UserRole.Requester)"
-                                    @onclick="() => _model.Role = UserRole.Requester">
-                                <span class="block font-heading text-sm font-bold text-ink">Requester</span>
-                                <span class="mt-1 block text-xs text-ink-soft">Seeking blood for a patient in a hospital.</span>
-                            </button>
-
-                            <button type="button"
-                                    class="@RoleCardClass(UserRole.Donor)"
-                                    @onclick="() => _model.Role = UserRole.Donor">
-                                <span class="block font-heading text-sm font-bold text-ink">Volunteer Donor</span>
-                                <span class="mt-1 block text-xs text-ink-soft">Ready to receive compatible local match alerts.</span>
-                            </button>
-                        </div>
-                    </div>
-
                     <div class="grid gap-4 md:grid-cols-2">
                         <FormField Label="Full name" InputId="reg-name" Required="true">
                             <InputText id="reg-name" class="form-input" @bind-Value="_model.FullName" placeholder="Juan Dela Cruz" />
@@ -106,9 +119,13 @@
     public string? RoleParam { get; set; }
 
     private readonly RegisterInput _model = new();
+    private bool _checkingConsent = true;
+    private bool _hasConsent;
     private bool _submitting;
     private bool _confirmedPending;
     private string? _error;
+
+    private string StartRoleHref => _model.Role == UserRole.Donor ? "/start/donor" : "/start/requester";
 
     protected override void OnInitialized()
     {
@@ -118,9 +135,28 @@
         }
     }
 
-    private string RoleCardClass(UserRole role) => _model.Role == role
-        ? "rounded-xl border-2 border-brand-600 bg-brand-50 p-4 text-left transition-colors"
-        : "rounded-xl border border-ink/20 bg-white p-4 text-left transition-colors hover:border-brand-400";
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _hasConsent = await ConsentService.HasAcceptedRequiredConsentsAsync(_model.Role);
+
+        if (!_hasConsent && string.IsNullOrWhiteSpace(RoleParam))
+        {
+            var pending = await ConsentService.GetPendingConsentAsync();
+            if (pending is not null && await ConsentService.HasAcceptedRequiredConsentsAsync(pending.Role))
+            {
+                _model.Role = pending.Role;
+                _hasConsent = true;
+            }
+        }
+
+        _checkingConsent = false;
+        StateHasChanged();
+    }
 
     private async Task SubmitAsync()
     {
@@ -144,7 +180,7 @@
                 return;
             }
 
-            Nav.NavigateTo("/");
+            RoleRedirect.RedirectAfterLogin(Nav, result.Role, null);
         }
         finally
         {

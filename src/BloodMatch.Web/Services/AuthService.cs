@@ -7,13 +7,10 @@ using Supabase.Gotrue.Exceptions;
 
 namespace BloodMatch.Web.Services;
 
-/// <summary>
-/// Wraps Supabase GoTrue operations for registration, login, logout,
-/// email verification, and password recovery.
-/// </summary>
 public sealed class AuthService(
     Supabase.Client supabase,
     SupabaseAuthenticationStateProvider authStateProvider,
+    ConsentService consentService,
     IOptions<SupabaseSettings> settings,
     ILogger<AuthService> logger)
 {
@@ -31,8 +28,15 @@ public sealed class AuthService(
             return new AuthResult(false, ErrorMessage: "Only Requester and Donor roles can self-register.");
         }
 
+        if (!await consentService.HasAcceptedRequiredConsentsAsync(input.Role))
+        {
+            return new AuthResult(false, ErrorMessage: "Consent forms must be accepted before registration.");
+        }
+
         try
         {
+            var consentsJson = await consentService.GetSerializedConsentsForSignupAsync(input.Role);
+
             var options = new SignUpOptions
             {
                 RedirectTo = confirmRedirectUrl,
@@ -42,7 +46,8 @@ public sealed class AuthService(
                     ["full_name"] = input.FullName.Trim(),
                     ["phone"] = input.Phone?.Trim() ?? string.Empty,
                     ["city"] = input.City.Trim(),
-                    ["province"] = input.Province.Trim()
+                    ["province"] = input.Province.Trim(),
+                    ["consents"] = consentsJson
                 }
             };
 
@@ -51,6 +56,7 @@ public sealed class AuthService(
             if (session is not null && !string.IsNullOrWhiteSpace(session.AccessToken))
             {
                 var role = await authStateProvider.MarkAuthenticatedAsync(session);
+                await consentService.RecordPendingConsentsForCurrentUserAsync();
                 return new AuthResult(true, Role: role, RequiresEmailConfirmation: false);
             }
 
@@ -84,6 +90,7 @@ public sealed class AuthService(
             }
 
             var role = await authStateProvider.MarkAuthenticatedAsync(session);
+            await consentService.RecordPendingConsentsForCurrentUserAsync();
             return new AuthResult(true, Role: role);
         }
         catch (GotrueException ex)
@@ -168,6 +175,7 @@ public sealed class AuthService(
             if (session is not null && !string.IsNullOrWhiteSpace(session.AccessToken))
             {
                 var role = await authStateProvider.MarkAuthenticatedAsync(session);
+                await consentService.RecordPendingConsentsForCurrentUserAsync();
                 return new AuthResult(true, Role: role);
             }
 
@@ -236,7 +244,6 @@ public sealed class AuthService(
         }
         catch (JsonException)
         {
-            // Message is already plain text.
         }
 
         return ex.Message;

@@ -1,0 +1,252 @@
+@page "/start"
+@page "/start/{RoleSegment}"
+@implements IDisposable
+@inject ConsentService ConsentService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Get started - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
+    <OnboardingStepper CurrentStep="@(_selectedRole is null ? 1 : 2)" />
+
+    @if (_selectedRole is null)
+    {
+        <AppCard Offset="true" Title="Choose how you want to participate" Subtitle="Select your role to review the required privacy and safety agreements.">
+            <div class="grid gap-5 md:grid-cols-2">
+                <a href="/start/requester"
+                   class="group rounded-2xl border-2 border-ink/15 bg-white p-6 text-left transition-colors hover:border-brand-600 hover:bg-brand-50/40">
+                    <AppBadge Variant="BadgeVariant.Brand">Requester</AppBadge>
+                    <h2 class="mt-3 !text-xl group-hover:text-brand-600">I need blood</h2>
+                    <p class="mt-2 text-sm text-ink-soft">
+                        Submit a verified hospital blood request for a patient. Your patient's identity stays private and visible only to you and reviewing moderators.
+                    </p>
+                    <span class="mt-5 inline-block text-xs font-bold uppercase tracking-wider text-brand-600">
+                        Continue as requester &rarr;
+                    </span>
+                </a>
+
+                <a href="/start/donor"
+                   class="group rounded-2xl border-2 border-ink/15 bg-white p-6 text-left transition-colors hover:border-brand-600 hover:bg-brand-50/40">
+                    <AppBadge Variant="BadgeVariant.Info">Volunteer Donor</AppBadge>
+                    <h2 class="mt-3 !text-xl group-hover:text-brand-600">I want to donate</h2>
+                    <p class="mt-2 text-sm text-ink-soft">
+                        Join as an uncompensated volunteer donor and receive anonymized local alerts when a compatible hospital need matches your blood type.
+                    </p>
+                    <span class="mt-5 inline-block text-xs font-bold uppercase tracking-wider text-brand-600">
+                        Continue as donor &rarr;
+                    </span>
+                </a>
+            </div>
+
+            <div class="mt-6 border-t border-ink/10 pt-4 text-sm text-ink-soft">
+                Already registered? <a class="link" href="/login">Log in here</a>.
+            </div>
+        </AppCard>
+    }
+    else
+    {
+        <AppCard Offset="true"
+                 Title="@($"Review & accept agreements ({_selectedRole})")"
+                 Subtitle="Scroll through each document to the bottom before checking the acknowledgement box.">
+            <div class="mb-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
+                    <span>Selected role: <strong class="text-ink">@_selectedRole</strong></span>
+                    <a class="link" href="/start">Change role</a>
+                </div>
+
+                <AppAlert Variant="AlertVariant.Info" Title="Draft legal notice">
+                    These consent texts are placeholders structured around RA 10173 (Data Privacy Act) and RA 7719 (National Blood Services Act) and will undergo formal legal review before production launch.
+                </AppAlert>
+            </div>
+
+            @if (_loading)
+            {
+                <div class="flex items-center gap-3 py-6 text-sm text-ink-soft">
+                    <Spinner Size="SpinnerSize.Small" />
+                    <span>Loading consent agreements...</span>
+                </div>
+            }
+            else
+            {
+                <div class="space-y-6">
+                    @foreach (var clause in _clauses)
+                    {
+                        var isScrolled = _scrolledClauses.Contains(clause.ConsentType);
+                        var isChecked = _acceptedClauses.Contains(clause.ConsentType);
+
+                        <section class="rounded-xl border border-ink/15 bg-aqua-50/40 p-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <h3 class="!text-base">@clause.Title</h3>
+                                    <p class="text-xs text-ink-soft">Version @clause.Version &middot; @clause.Summary</p>
+                                </div>
+
+                                @if (isScrolled)
+                                {
+                                    <AppBadge Variant="BadgeVariant.Success" Dot="true">Read</AppBadge>
+                                }
+                                else
+                                {
+                                    <AppBadge Variant="BadgeVariant.Warning" Dot="true">Scroll to bottom</AppBadge>
+                                }
+                            </div>
+
+                            <div class="mt-3 h-44 overflow-y-auto whitespace-pre-line rounded-lg border border-ink/15 bg-white p-4 text-xs leading-relaxed text-ink-soft"
+                                 tabindex="0"
+                                 aria-label="@clause.Title"
+                                 @ref="_scrollRefs[clause.ConsentType]">@clause.BodyText</div>
+
+                            <label class="mt-3 flex items-start gap-3 text-sm @(isScrolled ? "cursor-pointer text-ink" : "cursor-not-allowed text-ink-muted")">
+                                <input type="checkbox"
+                                       class="mt-1 h-4 w-4 rounded border-ink/30 text-brand-600 focus:ring-brand-500"
+                                       disabled="@(!isScrolled)"
+                                       checked="@isChecked"
+                                       @onchange="e => ToggleClause(clause.ConsentType, (bool)(e.Value ?? false))" />
+                                <span>@clause.CheckboxLabel</span>
+                            </label>
+                        </section>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <div class="mt-5">
+                        <AppAlert Variant="AlertVariant.Danger">@_error</AppAlert>
+                    </div>
+                }
+
+                <div class="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-ink/10 pt-5">
+                    <AppButton Variant="ButtonVariant.Outline" Href="/start">Back</AppButton>
+
+                    <AppButton Disabled="@(!AllAccepted)" Loading="_saving" OnClick="ProceedToRegistrationAsync">
+                        @(_saving ? "Saving consent..." : "Accept & continue to account")
+                    </AppButton>
+                </div>
+            }
+        </AppCard>
+    }
+</div>
+
+@code {
+    [Parameter] public string? RoleSegment { get; set; }
+
+    private UserRole? _selectedRole;
+    private IReadOnlyList<ConsentClause> _clauses = [];
+    private readonly Dictionary<string, ElementReference> _scrollRefs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _scrolledClauses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _acceptedClauses = new(StringComparer.OrdinalIgnoreCase);
+
+    private DotNetObjectReference<Start>? _selfRef;
+    private bool _loading;
+    private bool _saving;
+    private bool _observersAttached;
+    private string? _error;
+
+    private bool AllAccepted =>
+        _clauses.Count > 0 && _clauses.All(c => _acceptedClauses.Contains(c.ConsentType));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var parsedRole = ParseRoleSegment(RoleSegment);
+        if (parsedRole == _selectedRole && _clauses.Count > 0)
+        {
+            return;
+        }
+
+        _selectedRole = parsedRole;
+        _clauses = [];
+        _scrollRefs.Clear();
+        _scrolledClauses.Clear();
+        _acceptedClauses.Clear();
+        _observersAttached = false;
+        _error = null;
+
+        if (_selectedRole is not null)
+        {
+            _loading = true;
+            try
+            {
+                _clauses = await ConsentService.GetClausesForRoleAsync(_selectedRole.Value);
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_selectedRole is null || _loading || _observersAttached || _clauses.Count == 0)
+        {
+            return;
+        }
+
+        _observersAttached = true;
+        _selfRef ??= DotNetObjectReference.Create(this);
+
+        foreach (var clause in _clauses)
+        {
+            if (_scrollRefs.TryGetValue(clause.ConsentType, out var el))
+            {
+                await JS.InvokeVoidAsync("bloodMatchConsent.observeScroll", el, _selfRef, clause.ConsentType);
+            }
+        }
+    }
+
+    [JSInvokable]
+    public Task OnClauseScrolledToEnd(string consentType)
+    {
+        if (_scrolledClauses.Add(consentType))
+        {
+            StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void ToggleClause(string consentType, bool accepted)
+    {
+        if (accepted)
+        {
+            _acceptedClauses.Add(consentType);
+        }
+        else
+        {
+            _acceptedClauses.Remove(consentType);
+        }
+    }
+
+    private async Task ProceedToRegistrationAsync()
+    {
+        if (_selectedRole is null || !AllAccepted)
+        {
+            _error = "Please read and accept all required consent agreements before continuing.";
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+
+        try
+        {
+            await ConsentService.SaveAcceptedConsentsAsync(_selectedRole.Value, _clauses);
+            var roleSlug = _selectedRole == UserRole.Donor ? "donor" : "requester";
+            Nav.NavigateTo($"/register?role={roleSlug}");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static UserRole? ParseRoleSegment(string? segment) => segment?.Trim().ToLowerInvariant() switch
+    {
+        "requester" => UserRole.Requester,
+        "donor" => UserRole.Donor,
+        _ => null
+    };
+
+    public void Dispose() => _selfRef?.Dispose();
+}

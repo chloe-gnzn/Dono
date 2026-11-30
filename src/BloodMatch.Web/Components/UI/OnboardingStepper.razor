@@ -1,0 +1,62 @@
+<nav aria-label="Registration steps" class="mb-8">
+    <ol class="grid grid-cols-3 gap-2 sm:gap-4">
+        @foreach (var step in Steps)
+        {
+            var isDone = CurrentStep > step.Number;
+            var isCurrent = CurrentStep == step.Number;
+
+            <li class="@ItemClass(isDone, isCurrent)">
+                <span class="@CircleClass(isDone, isCurrent)" aria-hidden="true">
+                    @(isDone ? "✓" : step.Number.ToString())
+                </span>
+                <span class="min-w-0">
+                    <span class="block text-[11px] font-bold uppercase tracking-wider text-ink-soft">Step @step.Number</span>
+                    <span class="block truncate font-heading text-xs font-bold text-ink sm:text-sm">@step.Label</span>
+                </span>
+            </li>
+        }
+    </ol>
+</nav>
+
+@code {
+    [Parameter] public int CurrentStep { get; set; } = 1;
+
+    private sealed record StepMeta(int Number, string Label);
+
+    private static readonly StepMeta[] Steps =
+    [
+        new(1, "Role"),
+        new(2, "Consent"),
+        new(3, "Account")
+    ];
+
+    private static string ItemClass(bool isDone, bool isCurrent)
+    {
+        if (isCurrent)
+        {
+            return "flex items-center gap-3 rounded-xl border-2 border-brand-600 bg-white px-3 py-2.5 shadow-sm";
+        }
+
+        if (isDone)
+        {
+            return "flex items-center gap-3 rounded-xl border border-emerald-300 bg-emerald-50/70 px-3 py-2.5";
+        }
+
+        return "flex items-center gap-3 rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 opacity-75";
+    }
+
+    private static string CircleClass(bool isDone, bool isCurrent)
+    {
+        if (isCurrent)
+        {
+            return "flex h-7 w-7 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-extrabold text-white";
+        }
+
+        if (isDone)
+        {
+            return "flex h-7 w-7 flex-none items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white";
+        }
+
+        return "flex h-7 w-7 flex-none items-center justify-center rounded-full bg-ink/10 text-xs font-bold text-ink-soft";
+    }
+}

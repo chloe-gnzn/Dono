@@ -1,0 +1,624 @@
+@page "/requester/new"
+@attribute [Authorize(Policy = AuthPolicies.RequesterOnly)]
+@inject BloodRequestService RequestService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>New blood request - BloodMatch</PageTitle>
+
+<div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-brand-600">Requester portal</p>
+            <h1 class="mt-1">New blood request</h1>
+            <p class="mt-1 text-sm text-ink-soft">
+                Complete all 5 steps. Moderators review the hospital request slip before notifying donors.
+            </p>
+        </div>
+
+        <AppButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="/requester">
+            Back to requests
+        </AppButton>
+    </header>
+
+    <nav aria-label="Request creation steps">
+        <ol class="grid grid-cols-5 gap-2">
+            @foreach (var step in StepNames)
+            {
+                var isDone = _step > step.Number;
+                var isCurrent = _step == step.Number;
+                <li class="@StepBoxClass(isDone, isCurrent)">
+                    <span class="@StepDotClass(isDone, isCurrent)">@(isDone ? "✓" : step.Number.ToString())</span>
+                    <span class="hidden truncate text-xs font-bold text-ink sm:inline">@step.Label</span>
+                </li>
+            }
+        </ol>
+    </nav>
+
+    @if (_atOpenLimit)
+    {
+        <AppAlert Variant="AlertVariant.Warning" Title="Open request limit reached">
+            <p>
+                You currently have <strong>@_openCount</strong> open blood requests (maximum @BloodRequestService.MaxOpenRequestsPerUser).
+                Please fulfill or cancel an existing request from <a class="link" href="/requester">My requests</a> before creating a new one.
+            </p>
+        </AppAlert>
+    }
+    else
+    {
+        <AppCard Offset="true" Title="@StepTitle" Subtitle="@StepSubtitle">
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <div class="mb-5">
+                    <AppAlert Variant="AlertVariant.Danger" Title="Please check this step">@_error</AppAlert>
+                </div>
+            }
+
+            <EditForm Model="_input" FormName="create-blood-request">
+                <DataAnnotationsValidator />
+
+                @if (_step == 1)
+                {
+                    <div class="grid gap-5 md:grid-cols-2">
+                        <FormField Label="Blood type needed" InputId="req-blood-type" Required="true">
+                            <InputSelect id="req-blood-type" class="form-input" @bind-Value="_input.BloodTypeNeeded">
+                                @foreach (var bt in BloodRequestLabels.BloodTypes)
+                                {
+                                    <option value="@bt">@bt</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _input.BloodTypeNeeded" />
+                        </FormField>
+
+                        <FormField Label="Blood component" InputId="req-component" Required="true">
+                            <InputSelect id="req-component" class="form-input" @bind-Value="_input.Component">
+                                @foreach (var c in BloodRequestLabels.Components)
+                                {
+                                    <option value="@c.Value">@c.Label</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _input.Component" />
+                        </FormField>
+
+                        <FormField Label="Units / bags needed" InputId="req-units" Required="true" Hint="Between 1 and 20 units.">
+                            <InputNumber id="req-units" class="form-input" @bind-Value="_input.UnitsNeeded" min="1" max="20" />
+                            <ValidationMessage For="() => _input.UnitsNeeded" />
+                        </FormField>
+
+                        <FormField Label="Urgency" InputId="req-urgency" Required="true">
+                            <InputSelect id="req-urgency" class="form-input" @bind-Value="_input.Urgency">
+                                @foreach (var u in BloodRequestLabels.Urgencies)
+                                {
+                                    <option value="@u.Value">@u.Label</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _input.Urgency" />
+                        </FormField>
+
+                        <FormField Label="Needed by (date & time)" InputId="req-needed-by" Required="true" Class="md:col-span-2">
+                            <input id="req-needed-by"
+                                   type="datetime-local"
+                                   class="form-input"
+                                   value="@_input.NeededByLocal.ToString("yyyy-MM-ddTHH:mm")"
+                                   @onchange="OnNeededByChanged" />
+                        </FormField>
+                    </div>
+                }
+                else if (_step == 2)
+                {
+                    <div class="grid gap-5 md:grid-cols-2">
+                        <FormField Label="Hospital or blood bank name" InputId="req-hospital" Required="true" Class="md:col-span-2"
+                                   Hint="Enter the exact facility name shown on the hospital request slip.">
+                            <InputText id="req-hospital" class="form-input" @bind-Value="_input.HospitalName"
+                                       placeholder="e.g. Philippine General Hospital" />
+                            <ValidationMessage For="() => _input.HospitalName" />
+                        </FormField>
+
+                        <FormField Label="Province / Metro" InputId="req-province" Required="true">
+                            <select id="req-province" class="form-input" value="@_input.Province" @onchange="OnProvinceChanged">
+                                <option value="">Select province...</option>
+                                @foreach (var prov in Provinces)
+                                {
+                                    <option value="@prov">@prov</option>
+                                }
+                            </select>
+                            <ValidationMessage For="() => _input.Province" />
+                        </FormField>
+
+                        <FormField Label="City / Municipality" InputId="req-city" Required="true">
+                            @if (CitiesForProvince.Count > 0)
+                            {
+                                <InputSelect id="req-city" class="form-input" @bind-Value="_input.City">
+                                    <option value="">Select city...</option>
+                                    @foreach (var city in CitiesForProvince)
+                                    {
+                                        <option value="@city">@city</option>
+                                    }
+                                </InputSelect>
+                            }
+                            else
+                            {
+                                <InputText id="req-city" class="form-input" @bind-Value="_input.City" placeholder="Enter city" />
+                            }
+                            <ValidationMessage For="() => _input.City" />
+                        </FormField>
+                    </div>
+                }
+                else if (_step == 3)
+                {
+                    <div class="space-y-5">
+                        <AppAlert Variant="AlertVariant.Info" Title="Private patient record">
+                            Information on this step is stored in <strong>request_private</strong> and is visible only to you and verified moderators—never broadcast to donors.
+                        </AppAlert>
+
+                        <div class="grid gap-5 md:grid-cols-2">
+                            <FormField Label="Patient full name" InputId="req-patient-name" Required="true">
+                                <InputText id="req-patient-name" class="form-input" @bind-Value="_input.PatientName" placeholder="Patient full name" />
+                                <ValidationMessage For="() => _input.PatientName" />
+                            </FormField>
+
+                            <FormField Label="Your relationship to patient" InputId="req-relationship" Required="true">
+                                <InputText id="req-relationship" class="form-input" @bind-Value="_input.PatientRelationship" placeholder="e.g. Parent, Spouse, Sibling, Self" />
+                                <ValidationMessage For="() => _input.PatientRelationship" />
+                            </FormField>
+
+                            <FormField Label="Ward / Room / Department" InputId="req-ward" Hint="Optional (e.g. Ward 4, ICU Bed 3)">
+                                <InputText id="req-ward" class="form-input" @bind-Value="_input.WardRoom" />
+                                <ValidationMessage For="() => _input.WardRoom" />
+                            </FormField>
+
+                            <FormField Label="Direct contact number" InputId="req-contact" Required="true" Hint="Used by moderators if verification clarification is needed.">
+                                <InputText id="req-contact" class="form-input" @bind-Value="_input.ContactNumber" placeholder="+63 917 000 0000" />
+                                <ValidationMessage For="() => _input.ContactNumber" />
+                            </FormField>
+
+                            <FormField Label="Additional notes for moderator" InputId="req-notes" Class="md:col-span-2" Hint="Optional context (never shown to donors).">
+                                <InputTextArea id="req-notes" class="form-input" rows="3" @bind-Value="_input.Notes" />
+                                <ValidationMessage For="() => _input.Notes" />
+                            </FormField>
+                        </div>
+                    </div>
+                }
+                else if (_step == 4)
+                {
+                    <div class="space-y-5">
+                        <AppAlert Variant="AlertVariant.Warning" Title="Upload guide: must be clear and fully visible">
+                            <ul class="mt-1 list-disc space-y-1 pl-5 text-xs">
+                                <li>Capture the entire hospital blood request form—no cropped corners or glare.</li>
+                                <li>The hospital name, patient name, blood type, and physician's signature/stamp must be readable.</li>
+                                <li>Accepted formats: JPEG, PNG, WebP, or PDF up to 5 MB. Photos are compressed and stripped of EXIF/GPS metadata before upload.</li>
+                            </ul>
+                        </AppAlert>
+
+                        <div>
+                            <label for="req-doc-input" class="form-label">
+                                Hospital blood request form <span class="text-brand-600">*</span>
+                            </label>
+                            <input id="req-doc-input"
+                                   @ref="_fileInputRef"
+                                   type="file"
+                                   accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+                                   class="block w-full rounded-xl border border-dashed border-ink/30 bg-aqua-50/40 p-4 text-sm text-ink-soft file:mr-4 file:rounded-full file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-xs file:font-bold file:uppercase file:tracking-wider file:text-white hover:file:bg-brand-700"
+                                   @onchange="HandleFilePickedAsync" />
+                        </div>
+
+                        @if (_processingFile)
+                        {
+                            <div class="flex items-center gap-3 text-sm text-ink-soft">
+                                <Spinner Size="SpinnerSize.Small" />
+                                <span>Stripping EXIF/GPS metadata and validating file...</span>
+                            </div>
+                        }
+                        else if (_documentBytes is not null && !string.IsNullOrWhiteSpace(_documentName))
+                        {
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <p class="text-sm font-bold text-ink">@_documentName</p>
+                                        <p class="text-xs text-ink-soft">
+                                            Ready (@FormatBytes(_documentBytes.Length))
+                                            @if (_originalFileSize > _documentBytes.Length)
+                                            {
+                                                <span> &middot; compressed from @FormatBytes(_originalFileSize), metadata stripped</span>
+                                            }
+                                            else if (!_isPdf)
+                                            {
+                                                <span> &middot; EXIF/GPS metadata stripped</span>
+                                            }
+                                        </p>
+                                    </div>
+                                    <AppBadge Variant="BadgeVariant.Success" Dot="true">Validated</AppBadge>
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(_previewDataUrl))
+                                {
+                                    <img src="@_previewDataUrl"
+                                         alt="Preview of uploaded hospital blood request form"
+                                         class="mt-4 max-h-80 w-full rounded-lg border border-ink/10 bg-white object-contain" />
+                                }
+                                else if (_isPdf)
+                                {
+                                    <p class="mt-3 text-xs font-medium text-ink-soft">PDF file verified (%PDF signature) and ready for upload.</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="space-y-5 text-sm">
+                        <div class="grid gap-4 rounded-xl border border-ink/10 bg-aqua-50/40 p-4 md:grid-cols-2">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Blood request</p>
+                                <p class="mt-1 font-bold text-ink">
+                                    @_input.BloodTypeNeeded &middot; @BloodRequestLabels.FormatComponent(_input.Component)
+                                </p>
+                                <p class="text-ink-soft">
+                                    @_input.UnitsNeeded unit(s) &middot; @BloodRequestLabels.FormatUrgency(_input.Urgency)
+                                </p>
+                                <p class="text-ink-soft">Needed by @_input.NeededByLocal.ToString("MMM d, yyyy h:mm tt")</p>
+                            </div>
+
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Facility &amp; location</p>
+                                <p class="mt-1 font-bold text-ink">@_input.HospitalName</p>
+                                <p class="text-ink-soft">@_input.City, @_input.Province</p>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-ink/10 bg-white p-4">
+                            <p class="text-xs font-bold uppercase tracking-wider text-brand-600">Private patient details (moderators only)</p>
+                            <p class="mt-1 font-bold text-ink">@_input.PatientName (@_input.PatientRelationship)</p>
+                            <p class="text-ink-soft">
+                                Contact: @_input.ContactNumber
+                                @if (!string.IsNullOrWhiteSpace(_input.WardRoom))
+                                {
+                                    <span> &middot; Ward/Room: @_input.WardRoom</span>
+                                }
+                            </p>
+                            @if (!string.IsNullOrWhiteSpace(_input.Notes))
+                            {
+                                <p class="mt-1 text-xs text-ink-soft">Notes: @_input.Notes</p>
+                            }
+                        </div>
+
+                        <div class="rounded-xl border border-ink/10 bg-white p-4">
+                            <p class="text-xs font-bold uppercase tracking-wider text-ink-soft">Hospital request form</p>
+                            @if (!string.IsNullOrWhiteSpace(_documentName))
+                            {
+                                <p class="mt-1 font-medium text-ink">@_documentName (@FormatBytes(_documentBytes?.Length ?? 0))</p>
+                                @if (!string.IsNullOrWhiteSpace(_previewDataUrl))
+                                {
+                                    <img src="@_previewDataUrl" alt="Document preview" class="mt-3 max-h-56 rounded-lg border border-ink/10 object-contain" />
+                                }
+                            }
+                            else
+                            {
+                                <p class="mt-1 text-brand-700">No document uploaded yet (required before submitting for verification).</p>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-5">
+                    @if (_step > 1)
+                    {
+                        <AppButton Variant="ButtonVariant.Outline" Disabled="_submitting" OnClick="PreviousStep">Back</AppButton>
+                    }
+                    else
+                    {
+                        <span></span>
+                    }
+
+                    <div class="flex flex-wrap gap-3">
+                        @if (_step < 5)
+                        {
+                            <AppButton Disabled="_processingFile" OnClick="NextStep">Next</AppButton>
+                        }
+                        else
+                        {
+                            <AppButton Variant="ButtonVariant.Outline"
+                                       Loading="_submitting && _savingDraft"
+                                       Disabled="_submitting"
+                                       OnClick="() => SubmitAsync(false)">
+                                Save draft
+                            </AppButton>
+                            <AppButton Loading="_submitting && !_savingDraft"
+                                       Disabled="_submitting"
+                                       OnClick="() => SubmitAsync(true)">
+                                Submit for verification
+                            </AppButton>
+                        }
+                    </div>
+                </div>
+            </EditForm>
+        </AppCard>
+    }
+</div>
+
+@code {
+    private readonly BloodRequestFormInput _input = new();
+    private IReadOnlyList<PhLocationModel> _locations = [];
+    private ElementReference _fileInputRef;
+
+    private int _step = 1;
+    private int _openCount;
+    private bool _atOpenLimit;
+    private bool _processingFile;
+    private bool _submitting;
+    private bool _savingDraft;
+    private string? _error;
+
+    private string? _documentName;
+    private byte[]? _documentBytes;
+    private string? _previewDataUrl;
+    private bool _isPdf;
+    private long _originalFileSize;
+
+    private sealed record StepInfo(int Number, string Label);
+
+    private static readonly StepInfo[] StepNames =
+    [
+        new(1, "Blood"),
+        new(2, "Location"),
+        new(3, "Patient"),
+        new(4, "Document"),
+        new(5, "Review")
+    ];
+
+    private IReadOnlyList<string> Provinces => _locations
+        .Select(l => l.Province)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private IReadOnlyList<string> CitiesForProvince => string.IsNullOrWhiteSpace(_input.Province)
+        ? []
+        : _locations
+            .Where(l => string.Equals(l.Province, _input.Province, StringComparison.OrdinalIgnoreCase))
+            .Select(l => l.City)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private string StepTitle => _step switch
+    {
+        1 => "Step 1: Blood requirements",
+        2 => "Step 2: Hospital & location",
+        3 => "Step 3: Patient information (private)",
+        4 => "Step 4: Hospital request form",
+        _ => "Step 5: Review & submit"
+    };
+
+    private string StepSubtitle => _step switch
+    {
+        1 => "Specify blood type, component, units, urgency, and deadline.",
+        2 => "Where volunteer donors will donate or coordinate.",
+        3 => "Stored securely for moderator verification only.",
+        4 => "Upload a clear, uncropped photo or PDF of the hospital request slip.",
+        _ => "Confirm all details before sending to moderators."
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _locations = await RequestService.GetLocationsAsync();
+        _openCount = await RequestService.GetOpenRequestCountAsync();
+        _atOpenLimit = _openCount >= BloodRequestService.MaxOpenRequestsPerUser;
+        StateHasChanged();
+    }
+
+    private void OnNeededByChanged(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString(), out var dt))
+        {
+            _input.NeededByLocal = dt;
+        }
+    }
+
+    private void OnProvinceChanged(ChangeEventArgs e)
+    {
+        _input.Province = e.Value?.ToString() ?? string.Empty;
+        _input.City = CitiesForProvince.FirstOrDefault() ?? string.Empty;
+    }
+
+    private async Task HandleFilePickedAsync()
+    {
+        _error = null;
+        _processingFile = true;
+        StateHasChanged();
+
+        try
+        {
+            var prepared = await JS.InvokeAsync<PreparedDocumentPayload>(
+                "bloodMatchDocuments.prepareSelectedFile",
+                _fileInputRef,
+                1600,
+                0.82);
+
+            if (!prepared.Ok || string.IsNullOrWhiteSpace(prepared.Base64Data))
+            {
+                _documentBytes = null;
+                _documentName = null;
+                _previewDataUrl = null;
+                _error = prepared.ErrorMessage ?? "File could not be processed.";
+                return;
+            }
+
+            var bytes = Convert.FromBase64String(prepared.Base64Data);
+            var serverValidation = DocumentService.ValidateDocument(bytes, prepared.FileName);
+            if (!serverValidation.IsValid)
+            {
+                _documentBytes = null;
+                _documentName = null;
+                _previewDataUrl = null;
+                _error = serverValidation.ErrorMessage;
+                return;
+            }
+
+            _documentBytes = bytes;
+            _documentName = prepared.FileName;
+            _previewDataUrl = prepared.PreviewDataUrl;
+            _isPdf = prepared.IsPdf;
+            _originalFileSize = prepared.OriginalSize;
+        }
+        catch (Exception)
+        {
+            _error = "Could not read the selected file. Try a JPEG, PNG, WebP, or PDF under 5 MB.";
+        }
+        finally
+        {
+            _processingFile = false;
+        }
+    }
+
+    private void PreviousStep()
+    {
+        _error = null;
+        if (_step > 1)
+        {
+            _step--;
+        }
+    }
+
+    private void NextStep()
+    {
+        _error = ValidateCurrentStep();
+        if (_error is not null)
+        {
+            return;
+        }
+
+        _step++;
+    }
+
+    private string? ValidateCurrentStep()
+    {
+        if (_step == 1)
+        {
+            if (_input.UnitsNeeded is < 1 or > 20)
+            {
+                return "Units needed must be between 1 and 20.";
+            }
+
+            if (_input.NeededByLocal <= DateTime.Now.AddMinutes(-5))
+            {
+                return "Needed-by date and time must be in the future.";
+            }
+
+            return null;
+        }
+
+        if (_step == 2)
+        {
+            if (string.IsNullOrWhiteSpace(_input.HospitalName) || _input.HospitalName.Trim().Length < 3)
+            {
+                return "Enter the hospital or blood center name (at least 3 characters).";
+            }
+
+            if (string.IsNullOrWhiteSpace(_input.Province) || string.IsNullOrWhiteSpace(_input.City))
+            {
+                return "Select both the province and city/municipality.";
+            }
+
+            return null;
+        }
+
+        if (_step == 3)
+        {
+            if (string.IsNullOrWhiteSpace(_input.PatientName) || _input.PatientName.Trim().Length < 2)
+            {
+                return "Enter the patient's full name.";
+            }
+
+            if (string.IsNullOrWhiteSpace(_input.PatientRelationship))
+            {
+                return "Enter your relationship to the patient.";
+            }
+
+            if (string.IsNullOrWhiteSpace(_input.ContactNumber))
+            {
+                return "Enter a direct contact number.";
+            }
+
+            return null;
+        }
+
+        if (_step == 4)
+        {
+            if (_documentBytes is null || _documentBytes.Length == 0)
+            {
+                return "Upload a clear photo or PDF of the hospital request form before continuing.";
+            }
+        }
+
+        return null;
+    }
+
+    private async Task SubmitAsync(bool submitForVerification)
+    {
+        _error = null;
+        _submitting = true;
+        _savingDraft = !submitForVerification;
+
+        try
+        {
+            var result = await RequestService.CreateRequestAsync(
+                _input,
+                _documentName,
+                _documentBytes,
+                submitForVerification);
+
+            if (!result.Succeeded || result.Request is null)
+            {
+                _error = result.ErrorMessage;
+                return;
+            }
+
+            Nav.NavigateTo($"/requester/requests/{result.Request.Id}");
+        }
+        finally
+        {
+            _submitting = false;
+            _savingDraft = false;
+        }
+    }
+
+    private static string StepBoxClass(bool isDone, bool isCurrent)
+    {
+        if (isCurrent)
+        {
+            return "flex items-center justify-center gap-2 rounded-xl border-2 border-brand-600 bg-white px-2 py-2 sm:justify-start sm:px-3";
+        }
+
+        if (isDone)
+        {
+            return "flex items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-2 py-2 sm:justify-start sm:px-3";
+        }
+
+        return "flex items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white/70 px-2 py-2 opacity-70 sm:justify-start sm:px-3";
+    }
+
+    private static string StepDotClass(bool isDone, bool isCurrent)
+    {
+        if (isCurrent)
+        {
+            return "flex h-6 w-6 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white";
+        }
+
+        if (isDone)
+        {
+            return "flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white";
+        }
+
+        return "flex h-6 w-6 flex-none items-center justify-center rounded-full bg-ink/10 text-xs font-bold text-ink-soft";
+    }
+
+    private static string FormatBytes(long bytes) => bytes >= 1024 * 1024
+        ? $"{bytes / (1024d * 1024d):0.00} MB"
+        : $"{Math.Max(1, bytes / 1024)} KB";
+}
