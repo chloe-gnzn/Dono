@@ -23,17 +23,19 @@ RUN dotnet publish src/Dono.Web/Dono.Web.csproj -c Release -o /app/publish /p:Us
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-# Run as non-root user
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser /app
-USER appuser
-
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -fsS http://localhost:8080/healthz || exit 1
+COPY --from=build /app/publish .
+
+# Create non-root user and own published files
+RUN groupadd --system appgroup && useradd --system --gid appgroup appuser \
+    && chown -R appuser:appgroup /app
+USER appuser
+
+ENTRYPOINT ["dotnet", "Dono.Web.dll"]
 
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Dono.Web.dll"]
