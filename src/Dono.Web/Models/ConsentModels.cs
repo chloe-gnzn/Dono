@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 [Table("consent_documents")]
 public sealed class ConsentDocumentModel : BaseModel

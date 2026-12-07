@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace BloodMatch.Web.Services.Security;
+namespace Dono.Web.Services.Security;
 
 /// <summary>
 /// Thread-safe sliding-window rate limiter used for auth attempts and blood request creation.

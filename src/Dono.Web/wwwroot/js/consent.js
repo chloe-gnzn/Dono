@@ -1,4 +1,4 @@
-window.bloodMatchConsent = {
+window.donoConsent = {
     observeScroll: function (element, dotNetRef, clauseKey) {
         if (!element) {
             return;

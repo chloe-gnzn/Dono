@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 public enum UserRole
 {

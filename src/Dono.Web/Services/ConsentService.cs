@@ -1,17 +1,17 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using static Supabase.Postgrest.Constants;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class ConsentService(
     Supabase.Client supabase,
     ProtectedLocalStorage localStorage,
     ILogger<ConsentService> logger)
 {
-    private const string StorageKey = "bloodmatch.onboarding.consent";
+    private const string StorageKey = "dono.onboarding.consent";
 
     private PendingOnboardingConsent? _inMemoryPending;
 
@@ -224,7 +224,7 @@ public sealed class ConsentService(
             Summary: "Consent under the Philippine Data Privacy Act of 2012 (RA 10173).",
             BodyText: "[LEGAL PLACEHOLDER — PENDING LAWYER REVIEW]\n\n" +
                       "1. Purpose of Processing\n" +
-                      "In accordance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173) and its Implementing Rules and Regulations, BloodMatch collects and processes your personal information (full name, contact details, city/province, and role-specific blood matching records) solely to coordinate voluntary, non-commercial blood donations.\n\n" +
+                      "In accordance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173) and its Implementing Rules and Regulations, Dono collects and processes your personal information (full name, contact details, city/province, and role-specific blood matching records) solely to coordinate voluntary, non-commercial blood donations.\n\n" +
                       "2. Separation of Patient Data\n" +
                       "For requesters, patient identifying details (patient name, ward/room, and direct contact number) are stored separately from public request summaries and are restricted to your account and verified moderators reviewing the hospital slip.\n\n" +
                       "3. Donor Privacy\n" +
@@ -240,12 +240,12 @@ public sealed class ConsentService(
             Summary: "Compliance with the National Blood Services Act of 1994 (RA 7719).",
             BodyText: "[LEGAL PLACEHOLDER — PENDING LAWYER REVIEW]\n\n" +
                       "1. Strictly Voluntary & Non-Commercial\n" +
-                      "Pursuant to the National Blood Services Act of 1994 (Republic Act No. 7719), human blood is not a commodity for sale. BloodMatch operates strictly as a zero-fee community coordination intermediary.\n\n" +
+                      "Pursuant to the National Blood Services Act of 1994 (Republic Act No. 7719), human blood is not a commodity for sale. Dono operates strictly as a zero-fee community coordination intermediary.\n\n" +
                       "2. Prohibited Conduct\n" +
                       "Offering, soliciting, demanding, or accepting money, fees, gifts, or commercial compensation in exchange for blood units, blood components, or donor referrals is strictly prohibited and grounds for immediate account termination.\n\n" +
                       "3. Hospital Blood Bank Authority\n" +
                       "All blood collection, screening, crossmatching, and transfusion procedures occur exclusively at licensed hospitals and authorized blood service facilities.",
-            CheckboxLabel: "I acknowledge that BloodMatch is strictly non-commercial and blood cannot be bought or sold (RA 7719)."),
+            CheckboxLabel: "I acknowledge that Dono is strictly non-commercial and blood cannot be bought or sold (RA 7719)."),
 
         "requester_declaration" => new(
             ConsentType: "requester_declaration",
@@ -254,7 +254,7 @@ public sealed class ConsentService(
             Summary: "Declaration of genuine medical need and consequences for fake requests.",
             BodyText: "[LEGAL PLACEHOLDER — PENDING LAWYER REVIEW]\n\n" +
                       "1. Authenticity of Blood Request\n" +
-                      "I solemnly declare that any blood request I submit on BloodMatch is genuine, accurately reflects a real patient's medical need, and is supported by an authentic, unaltered hospital blood request slip.\n\n" +
+                      "I solemnly declare that any blood request I submit on Dono is genuine, accurately reflects a real patient's medical need, and is supported by an authentic, unaltered hospital blood request slip.\n\n" +
                       "2. Non-Solicitation\n" +
                       "I confirm that no blood obtained through volunteer donors matched on this platform will be sold, traded, or diverted for commercial gain.\n\n" +
                       "3. Penalties for Fraudulent Requests\n" +
@@ -268,11 +268,11 @@ public sealed class ConsentService(
             Summary: "Voluntary donation and hospital blood bank screening acknowledgement.",
             BodyText: "[LEGAL PLACEHOLDER — PENDING LAWYER REVIEW]\n\n" +
                       "1. Voluntary Participation\n" +
-                      "I acknowledge that my participation as a blood donor on BloodMatch is 100% voluntary, uncompensated, and given freely without expectation of financial reward.\n\n" +
+                      "I acknowledge that my participation as a blood donor on Dono is 100% voluntary, uncompensated, and given freely without expectation of financial reward.\n\n" +
                       "2. Accuracy of Self-Reported Eligibility\n" +
                       "I agree to provide truthful information regarding my blood type, donation history, general health declaration, and location so compatible requests can be matched safely.\n\n" +
                       "3. Final Hospital Medical Screening\n" +
-                      "I understand that receiving a match notification on BloodMatch does not guarantee eligibility to donate. Licensed blood bank physicians and medical technologists at the receiving hospital conduct the final physical exam, hemoglobin check, and screening prior to any donation.",
+                      "I understand that receiving a match notification on Dono does not guarantee eligibility to donate. Licensed blood bank physicians and medical technologists at the receiving hospital conduct the final physical exam, hemoglobin check, and screening prior to any donation.",
             CheckboxLabel: "I confirm my participation is voluntary and understand final medical screening is performed by the hospital."),
 
         _ => new(consentType, "1.0", consentType, string.Empty, "[LEGAL PLACEHOLDER — PENDING LAWYER REVIEW]", "I accept this agreement.")

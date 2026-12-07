@@ -1,7 +1,7 @@
-using BloodMatch.Web.Configuration;
+using Dono.Web.Configuration;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class MatchingEscalationService(
     ISupabaseServiceClient serviceClient,

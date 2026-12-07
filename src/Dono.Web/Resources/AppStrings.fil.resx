@@ -13,7 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="EmergencyBadge" xml:space="preserve"><value>May medikal na emergency?</value></data>
-  <data name="EmergencyNotice" xml:space="preserve"><value>Sa mga emergency, pumunta agad sa ospital o tumawag sa lokal na emergency hotline. Ang BloodMatch ay isang boluntaryong koordinasyon lamang, hindi serbisyong pang-emergency.</value></data>
+  <data name="EmergencyNotice" xml:space="preserve"><value>Sa mga emergency, pumunta agad sa ospital o tumawag sa lokal na emergency hotline. Ang Dono ay isang boluntaryong koordinasyon lamang, hindi serbisyong pang-emergency.</value></data>
   <data name="HeroEyebrow" xml:space="preserve"><value>100% Walang Bayad · Naaayon sa RA 7719</value></data>
   <data name="HeroTitlePrefix" xml:space="preserve"><value>Pag-uugnay ng mga pamilya sa</value></data>
   <data name="HeroTitleHighlight" xml:space="preserve"><value>boluntaryong blood donors</value></data>
@@ -38,9 +38,9 @@
   <data name="HowEyebrow" xml:space="preserve"><value>Paano ito gumagana</value></data>
   <data name="HowHeading" xml:space="preserve"><value>Tatlong ligtas na hakbang mula kahilingan hanggang donasyon</value></data>
   <data name="FooterNonCommercialTitle" xml:space="preserve"><value>100% walang bayad</value></data>
-  <data name="FooterNonCommercialBody" xml:space="preserve"><value>Hindi kailanman ibinebenta o binibili ang dugo rito. Nag-uugnay lamang ang BloodMatch ng mga pamilya at boluntaryong donor.</value></data>
+  <data name="FooterNonCommercialBody" xml:space="preserve"><value>Hindi kailanman ibinebenta o binibili ang dugo rito. Nag-uugnay lamang ang Dono ng mga pamilya at boluntaryong donor.</value></data>
   <data name="FooterPrivacyTitle" xml:space="preserve"><value>Pagkapribado muna</value></data>
   <data name="FooterPrivacyBody" xml:space="preserve"><value>Hindi kailanman ipinapakita sa mga donor ang pagkakakilanlan ng pasyente. Sinusuri ng moderator ang bawat kahilingan.</value></data>
   <data name="FooterEmergencyTitle" xml:space="preserve"><value>Sa panahon ng emergency</value></data>
-  <data name="FooterEmergencyBody" xml:space="preserve"><value>Ang BloodMatch ay hindi serbisyong pang-emergency. Dumiretso agad sa ospital o tumawag sa emergency number.</value></data>
+  <data name="FooterEmergencyBody" xml:space="preserve"><value>Ang Dono ay hindi serbisyong pang-emergency. Dumiretso agad sa ospital o tumawag sa emergency number.</value></data>
 </root>

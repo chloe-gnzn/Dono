@@ -2,10 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Mail;
-using BloodMatch.Web.Configuration;
+using Dono.Web.Configuration;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services.Email;
+namespace Dono.Web.Services.Email;
 
 public sealed class CompositeEmailSender(
     IOptions<EmailSettings> options,

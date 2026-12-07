@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 public sealed class FulfillmentClaimItem
 {

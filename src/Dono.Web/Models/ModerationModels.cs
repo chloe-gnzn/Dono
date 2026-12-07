@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 public sealed class ModerationQueueCounts
 {

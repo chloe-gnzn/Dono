@@ -1,8 +1,8 @@
-using BloodMatch.Web.Auth;
-using BloodMatch.Web.Models;
+using Dono.Web.Auth;
+using Dono.Web.Models;
 using Microsoft.AspNetCore.Components;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Computes post-authentication redirect targets based on user role and safe local return URLs.

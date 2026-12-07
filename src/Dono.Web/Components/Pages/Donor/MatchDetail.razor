@@ -2,7 +2,7 @@
 @attribute [Authorize(Policy = AuthPolicies.DonorOnly)]
 @inject DonorService DonorService
 
-<PageTitle>Matched request - BloodMatch</PageTitle>
+<PageTitle>Matched request - Dono</PageTitle>
 
 <div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -74,7 +74,7 @@
                 </dl>
 
                 <AppAlert Variant="AlertVariant.Info" Title="Privacy &amp; non-commercial notice">
-                    Patient identity and family contact details are kept private. BloodMatch donations are 100% voluntary and uncompensated (RA 7719).
+                    Patient identity and family contact details are kept private. Dono donations are 100% voluntary and uncompensated (RA 7719).
                 </AppAlert>
 
                 @if (!string.IsNullOrWhiteSpace(_actionError))

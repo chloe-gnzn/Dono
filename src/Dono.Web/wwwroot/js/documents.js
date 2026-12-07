@@ -1,4 +1,4 @@
-window.bloodMatchDocuments = {
+window.donoDocuments = {
     prepareSelectedFile: async function (inputElement, maxDimension, quality) {
         const maxBytes = 5 * 1024 * 1024;
         if (!inputElement || !inputElement.files || inputElement.files.length === 0) {

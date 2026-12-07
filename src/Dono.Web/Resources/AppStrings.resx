@@ -13,7 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="EmergencyBadge" xml:space="preserve"><value>Medical emergency?</value></data>
-  <data name="EmergencyNotice" xml:space="preserve"><value>In emergencies, go directly to the hospital or call your local emergency number immediately. BloodMatch is a volunteer coordination portal, not an emergency service.</value></data>
+  <data name="EmergencyNotice" xml:space="preserve"><value>In emergencies, go directly to the hospital or call your local emergency number immediately. Dono is a volunteer coordination portal, not an emergency service.</value></data>
   <data name="HeroEyebrow" xml:space="preserve"><value>100% Non-commercial · RA 7719 Aligned</value></data>
   <data name="HeroTitlePrefix" xml:space="preserve"><value>Connecting families with</value></data>
   <data name="HeroTitleHighlight" xml:space="preserve"><value>volunteer blood donors</value></data>
@@ -38,9 +38,9 @@
   <data name="HowEyebrow" xml:space="preserve"><value>How it works</value></data>
   <data name="HowHeading" xml:space="preserve"><value>Three safe steps from request to donation</value></data>
   <data name="FooterNonCommercialTitle" xml:space="preserve"><value>100% non-commercial</value></data>
-  <data name="FooterNonCommercialBody" xml:space="preserve"><value>Blood is never bought or sold here. BloodMatch only connects families with volunteer donors.</value></data>
+  <data name="FooterNonCommercialBody" xml:space="preserve"><value>Blood is never bought or sold here. Dono only connects families with volunteer donors.</value></data>
   <data name="FooterPrivacyTitle" xml:space="preserve"><value>Privacy first</value></data>
   <data name="FooterPrivacyBody" xml:space="preserve"><value>Patient identities are never shown to donors. Every request is checked by a moderator.</value></data>
   <data name="FooterEmergencyTitle" xml:space="preserve"><value>In an emergency</value></data>
-  <data name="FooterEmergencyBody" xml:space="preserve"><value>BloodMatch is not an emergency service. Go straight to the hospital or call your local emergency number.</value></data>
+  <data name="FooterEmergencyBody" xml:space="preserve"><value>Dono is not an emergency service. Go straight to the hospital or call your local emergency number.</value></data>
 </root>

@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 public sealed record NavLinkItem(
     string Text,

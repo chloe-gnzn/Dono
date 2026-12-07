@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Persists the Supabase session tokens in ASP.NET Core ProtectedLocalStorage
@@ -12,7 +12,7 @@ public sealed class CircuitSessionStore(
     ProtectedLocalStorage localStorage,
     ILogger<CircuitSessionStore> logger)
 {
-    private const string StorageKey = "bloodmatch.supabase.session";
+    private const string StorageKey = "dono.supabase.session";
 
     public async Task<StoredSupabaseSession?> LoadAsync()
     {

@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Services.Email;
+using Dono.Web.Configuration;
+using Dono.Web.Services.Email;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class OutboxDispatcherService(
     ISupabaseServiceClient serviceClient,

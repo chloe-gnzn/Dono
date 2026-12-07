@@ -1,5 +1,5 @@
 @page "/register"
-@using BloodMatch.Web.Services.Security
+@using Dono.Web.Services.Security
 @implements IAsyncDisposable
 @inject AuthService AuthService
 @inject ConsentService ConsentService
@@ -8,12 +8,12 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Create account - BloodMatch</PageTitle>
+<PageTitle>Create account - Dono</PageTitle>
 
 <div class="mx-auto max-w-2xl px-4 py-10 md:py-12">
     <OnboardingStepper CurrentStep="3" />
 
-    <AppCard Offset="true" Title="Create your BloodMatch account" Subtitle="@($"Completing registration as {_model.Role}.")">
+    <AppCard Offset="true" Title="Create your Dono account" Subtitle="@($"Completing registration as {_model.Role}.")">
         @if (_checkingConsent)
         {
             <div class="flex items-center gap-3 py-6 text-sm text-ink-soft">
@@ -177,7 +177,7 @@
             _dotNetRef ??= DotNetObjectReference.Create(this);
             try
             {
-                await JS.InvokeVoidAsync("bloodMatchTurnstile.render", _turnstileElementId, Turnstile.SiteKey, _dotNetRef);
+                await JS.InvokeVoidAsync("donoTurnstile.render", _turnstileElementId, Turnstile.SiteKey, _dotNetRef);
             }
             catch
             {
@@ -214,7 +214,7 @@
                 if (Turnstile.IsEnabled)
                 {
                     _model.TurnstileToken = null;
-                    try { await JS.InvokeVoidAsync("bloodMatchTurnstile.reset", _turnstileElementId); } catch { }
+                    try { await JS.InvokeVoidAsync("donoTurnstile.reset", _turnstileElementId); } catch { }
                 }
                 return;
             }
@@ -237,7 +237,7 @@
     {
         if (_turnstileRendered)
         {
-            try { await JS.InvokeVoidAsync("bloodMatchTurnstile.dispose", _turnstileElementId); } catch { }
+            try { await JS.InvokeVoidAsync("donoTurnstile.dispose", _turnstileElementId); } catch { }
         }
         _dotNetRef?.Dispose();
     }

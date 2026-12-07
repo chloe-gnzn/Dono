@@ -4,14 +4,14 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Privacy &amp; data - BloodMatch</PageTitle>
+<PageTitle>Privacy &amp; data - Dono</PageTitle>
 
 <div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
     <header>
         <p class="text-xs font-bold uppercase tracking-widest text-brand-600">RA 10173 Data Privacy Rights</p>
         <h1 class="mt-1">Your personal data &amp; account</h1>
         <p class="mt-1 text-sm text-ink-soft">
-            Download a copy of the personal data BloodMatch stores for your account, or permanently delete your account and associated records.
+            Download a copy of the personal data Dono stores for your account, or permanently delete your account and associated records.
         </p>
     </header>
 
@@ -41,7 +41,7 @@
         </p>
     </AppCard>
 
-    <AppCard Title="Delete my account" Subtitle="Permanently removes your BloodMatch profile, donor profile, consents, and active requests.">
+    <AppCard Title="Delete my account" Subtitle="Permanently removes your Dono profile, donor profile, consents, and active requests.">
         <div class="space-y-4 text-sm text-ink-soft">
             <AppAlert Variant="AlertVariant.Warning" Title="Permanent action">
                 Deleting your account cannot be undone. Uploaded hospital documents and personal profile data will be erased immediately.
@@ -93,8 +93,8 @@
                 return;
             }
 
-            var fileName = $"bloodmatch-personal-data-{DateTime.UtcNow:yyyyMMdd-HHmm}.json";
-            await JS.InvokeVoidAsync("bloodMatchTurnstile.downloadTextFile", fileName, json, "application/json;charset=utf-8");
+            var fileName = $"dono-personal-data-{DateTime.UtcNow:yyyyMMdd-HHmm}.json";
+            await JS.InvokeVoidAsync("donoTurnstile.downloadTextFile", fileName, json, "application/json;charset=utf-8");
             _success = "Personal data export downloaded.";
         }
         finally

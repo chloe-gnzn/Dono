@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
-using BloodMatch.Web.Configuration;
+using Dono.Web.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed record SupabaseHealthReport(
     bool IsHealthy,

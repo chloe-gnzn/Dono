@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using static Supabase.Postgrest.Constants;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed record DocumentValidationResult(
     bool IsValid,

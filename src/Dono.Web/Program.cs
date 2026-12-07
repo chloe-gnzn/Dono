@@ -1,10 +1,10 @@
 using System.Threading.RateLimiting;
-using BloodMatch.Web.Auth;
-using BloodMatch.Web.Components;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Services;
-using BloodMatch.Web.Services.Email;
-using BloodMatch.Web.Services.Security;
+using Dono.Web.Auth;
+using Dono.Web.Components;
+using Dono.Web.Configuration;
+using Dono.Web.Services;
+using Dono.Web.Services.Email;
+using Dono.Web.Services.Security;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -199,7 +199,7 @@ try
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(ex, "BloodMatch.Web terminated unexpectedly.");
+    Log.Fatal(ex, "Dono.Web terminated unexpectedly.");
 }
 finally
 {

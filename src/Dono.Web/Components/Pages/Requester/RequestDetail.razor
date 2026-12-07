@@ -4,7 +4,7 @@
 @inject DocumentService DocumentService
 @inject IJSRuntime JS
 
-<PageTitle>Request details - BloodMatch</PageTitle>
+<PageTitle>Request details - Dono</PageTitle>
 
 <div class="mx-auto max-w-4xl space-y-6 px-4 py-10">
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -807,7 +807,7 @@
         try
         {
             var prepared = await JS.InvokeAsync<PreparedDocumentPayload>(
-                "bloodMatchDocuments.prepareSelectedFile",
+                "donoDocuments.prepareSelectedFile",
                 _extraFileRef,
                 1600,
                 0.82);

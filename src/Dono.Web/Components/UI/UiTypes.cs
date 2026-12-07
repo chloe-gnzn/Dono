@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Components.UI;
+namespace Dono.Web.Components.UI;
 
 public enum ButtonVariant { Primary, Outline, Ghost, Danger }
 

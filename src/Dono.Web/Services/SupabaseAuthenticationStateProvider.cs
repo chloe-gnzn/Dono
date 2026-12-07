@@ -1,9 +1,9 @@
 using System.Security.Claims;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using Microsoft.AspNetCore.Components.Authorization;
 using Supabase.Gotrue;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Integrates Blazor's cascading AuthenticationState with Supabase Auth and

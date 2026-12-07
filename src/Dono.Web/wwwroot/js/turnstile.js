@@ -1,4 +1,4 @@
-window.bloodMatchTurnstile = {
+window.donoTurnstile = {
     _widgets: {},
     _scriptPromise: null,
 

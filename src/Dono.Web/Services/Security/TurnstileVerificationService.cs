@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using BloodMatch.Web.Configuration;
+using Dono.Web.Configuration;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services.Security;
+namespace Dono.Web.Services.Security;
 
 public sealed record TurnstileVerificationResult(bool Succeeded, string? ErrorMessage = null);
 

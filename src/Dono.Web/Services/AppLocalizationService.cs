@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Resources;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Circuit-scoped bilingual (English / Filipino) localization service backed by
@@ -10,7 +10,7 @@ namespace BloodMatch.Web.Services;
 public sealed class AppLocalizationService
 {
     private static readonly ResourceManager ResourceMgr =
-        new("BloodMatch.Web.Resources.AppStrings", typeof(AppLocalizationService).Assembly);
+        new("Dono.Web.Resources.AppStrings", typeof(AppLocalizationService).Assembly);
 
     private static readonly CultureInfo EnglishCulture = new("en");
     private static readonly CultureInfo FilipinoCulture = new("fil");

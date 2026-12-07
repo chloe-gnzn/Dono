@@ -1,10 +1,10 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Models;
+using Dono.Web.Configuration;
+using Dono.Web.Models;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Implements RA 10173 Data Privacy Act self-service data export and account deletion.

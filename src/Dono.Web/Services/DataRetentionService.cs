@@ -1,9 +1,9 @@
 using System.Text.Json;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Models;
+using Dono.Web.Configuration;
+using Dono.Web.Models;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Periodically purges private patient records and hospital document files N days

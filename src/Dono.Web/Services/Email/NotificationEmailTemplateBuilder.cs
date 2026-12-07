@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Models;
+using Dono.Web.Configuration;
+using Dono.Web.Models;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services.Email;
+namespace Dono.Web.Services.Email;
 
 public sealed class NotificationEmailTemplateBuilder(IOptions<EmailSettings> options)
 {
@@ -41,9 +41,9 @@ public sealed class NotificationEmailTemplateBuilder(IOptions<EmailSettings> opt
             "request_override_update" => BuildOverrideUpdateNotice(recipientEmail, payload, baseUrl),
             _ => new EmailMessage(
                 recipientEmail,
-                "BloodMatch notification",
-                "You have a new update in BloodMatch.",
-                "<p>You have a new update in BloodMatch.</p>")
+                "Dono notification",
+                "You have a new update in Dono.",
+                "<p>You have a new update in Dono.</p>")
         };
     }
 
@@ -69,13 +69,13 @@ public sealed class NotificationEmailTemplateBuilder(IOptions<EmailSettings> opt
             $"{bloodType} ({component}) blood needed at {hospital}, {city}. " +
             $"Urgency: {urgency}. Ref {publicRef}.\n\n" +
             $"Respond here: {link}\n\n" +
-            "BloodMatch is 100% non-commercial. Never accept or offer payment for blood.";
+            "Dono is 100% non-commercial. Never accept or offer payment for blood.";
 
         var html =
             $"<p><strong>{E(bloodType)} ({E(component)})</strong> blood needed at <strong>{E(hospital)}, {E(city)}</strong>.</p>" +
             $"<p>Urgency: <strong>{E(urgency)}</strong> &middot; Ref: <code>{E(publicRef)}</code></p>" +
             $"<p><a href=\"{E(link)}\">Respond to this request</a></p>" +
-            "<p style=\"color:#5C5C5C;font-size:12px;\">BloodMatch is 100% non-commercial. Patient identities stay private.</p>";
+            "<p style=\"color:#5C5C5C;font-size:12px;\">Dono is 100% non-commercial. Patient identities stay private.</p>";
 
         return new EmailMessage(recipientEmail, subject, text, html);
     }
@@ -115,7 +115,7 @@ public sealed class NotificationEmailTemplateBuilder(IOptions<EmailSettings> opt
         var reqId = GetString(payload, "request_id");
         var link = $"{baseUrl}/requester/requests/{reqId}";
         var subject = $"A donor marked their donation complete ({publicRef})";
-        var text = $"A matched donor reported donating at {hospital} for request {publicRef}. Confirm this donation in BloodMatch: {link}";
+        var text = $"A matched donor reported donating at {hospital} for request {publicRef}. Confirm this donation in Dono: {link}";
         var html = $"<p>A matched donor reported completing their donation at <strong>{E(hospital)}</strong> for request <code>{E(publicRef)}</code>.</p>" +
                    $"<p><a href=\"{E(link)}\">Review &amp; confirm donation</a></p>";
         return new EmailMessage(recipientEmail, subject, text, html);

@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 [Table("donor_profiles")]
 public sealed class DonorProfileModel : BaseModel

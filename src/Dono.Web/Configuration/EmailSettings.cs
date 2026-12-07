@@ -1,12 +1,12 @@
-namespace BloodMatch.Web.Configuration;
+namespace Dono.Web.Configuration;
 
 public sealed class EmailSettings
 {
     public const string SectionName = "Email";
 
     public string Provider { get; set; } = "Logging";
-    public string FromAddress { get; set; } = "no-reply@bloodmatch.local";
-    public string FromName { get; set; } = "BloodMatch";
+    public string FromAddress { get; set; } = "no-reply@dono.local";
+    public string FromName { get; set; } = "Dono";
     public string BaseUrl { get; set; } = "http://localhost:5080";
 
     public SmtpSettings Smtp { get; set; } = new();

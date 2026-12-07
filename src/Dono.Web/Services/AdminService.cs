@@ -1,7 +1,7 @@
 using System.Text.Json;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class AdminService(
     Supabase.Client supabase,

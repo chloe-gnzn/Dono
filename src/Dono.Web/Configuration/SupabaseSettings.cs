@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Configuration;
+namespace Dono.Web.Configuration;
 
 /// <summary>
 /// Supabase connection settings bound from appsettings and user-secrets ("Supabase" section).

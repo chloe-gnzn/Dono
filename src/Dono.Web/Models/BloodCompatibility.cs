@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 /// <summary>
 /// Pure C# blood component compatibility rules mirroring public.blood_compatibility in Postgres.

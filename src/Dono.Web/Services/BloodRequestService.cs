@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Models;
-using BloodMatch.Web.Services.Security;
+using Dono.Web.Configuration;
+using Dono.Web.Models;
+using Dono.Web.Services.Security;
 using Microsoft.Extensions.Options;
 using static Supabase.Postgrest.Constants;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class BloodRequestService(
     Supabase.Client supabase,

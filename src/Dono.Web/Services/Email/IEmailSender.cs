@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Services.Email;
+namespace Dono.Web.Services.Email;
 
 public sealed record EmailMessage(
     string ToAddress,

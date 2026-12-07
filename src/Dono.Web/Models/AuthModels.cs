@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
-namespace BloodMatch.Web.Models;
+namespace Dono.Web.Models;
 
 [Table("profiles")]
 public sealed class UserProfile : BaseModel
@@ -45,7 +45,7 @@ public sealed record StoredSupabaseSession(
 
 public sealed class RegisterInput : IValidatableObject
 {
-    [Required(ErrorMessage = "Please choose how you will use BloodMatch.")]
+    [Required(ErrorMessage = "Please choose how you will use Dono.")]
     public UserRole Role { get; set; } = UserRole.Requester;
 
     [Required(ErrorMessage = "Full name is required.")]

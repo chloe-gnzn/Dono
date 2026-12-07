@@ -5,7 +5,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Get started - BloodMatch</PageTitle>
+<PageTitle>Get started - Dono</PageTitle>
 
 <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
     <OnboardingStepper CurrentStep="@(_selectedRole is null ? 1 : 2)" />
@@ -190,7 +190,7 @@
         {
             if (_scrollRefs.TryGetValue(clause.ConsentType, out var el))
             {
-                await JS.InvokeVoidAsync("bloodMatchConsent.observeScroll", el, _selfRef, clause.ConsentType);
+                await JS.InvokeVoidAsync("donoConsent.observeScroll", el, _selfRef, clause.ConsentType);
             }
         }
     }

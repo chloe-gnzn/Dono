@@ -1,8 +1,8 @@
 using System.Text.Json;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using static Supabase.Postgrest.Constants;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class ModerationService(
     Supabase.Client supabase,

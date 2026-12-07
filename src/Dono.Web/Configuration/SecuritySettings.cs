@@ -1,4 +1,4 @@
-namespace BloodMatch.Web.Configuration;
+namespace Dono.Web.Configuration;
 
 public sealed class SecuritySettings
 {

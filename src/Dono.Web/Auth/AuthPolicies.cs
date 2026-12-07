@@ -1,8 +1,8 @@
 using System.Security.Claims;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 
-namespace BloodMatch.Web.Auth;
+namespace Dono.Web.Auth;
 
 /// <summary>
 /// Central authorization policy names and role routing helpers.

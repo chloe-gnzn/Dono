@@ -1,4 +1,4 @@
-window.bloodMatchA11y = {
+window.donoA11y = {
     focusDialog: function (dialogId) {
         const el = document.getElementById(dialogId);
         if (el) {

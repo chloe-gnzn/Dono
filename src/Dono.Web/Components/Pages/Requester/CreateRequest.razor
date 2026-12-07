@@ -4,7 +4,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>New blood request - BloodMatch</PageTitle>
+<PageTitle>New blood request - Dono</PageTitle>
 
 <div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
     <header class="flex flex-wrap items-center justify-between gap-4">
@@ -435,7 +435,7 @@
         try
         {
             var prepared = await JS.InvokeAsync<PreparedDocumentPayload>(
-                "bloodMatchDocuments.prepareSelectedFile",
+                "donoDocuments.prepareSelectedFile",
                 _fileInputRef,
                 1600,
                 0.82);

@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using static Supabase.Postgrest.Constants;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 public sealed class DonorService(
     Supabase.Client supabase,

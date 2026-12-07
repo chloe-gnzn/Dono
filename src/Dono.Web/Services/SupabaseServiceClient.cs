@@ -1,7 +1,7 @@
-using BloodMatch.Web.Configuration;
+using Dono.Web.Configuration;
 using Microsoft.Extensions.Options;
 
-namespace BloodMatch.Web.Services;
+namespace Dono.Web.Services;
 
 /// <summary>
 /// Server-only Supabase client authenticated with the service_role key.
