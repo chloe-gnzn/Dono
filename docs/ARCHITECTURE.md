@@ -1,12 +1,12 @@
 # Architecture Overview
 
-BloodMatch is a **non-commercial blood matching intermediary** built on Blazor Web App (.NET 10 Interactive Server) and Supabase (Postgres + Auth + Private Storage + Row Level Security). It never buys, sells, or stores blood inventory, and enforces strict database-level separation so donors never see patient identity or requester contact information.
+Dono is a **non-commercial blood matching intermediary** built on Blazor Web App (.NET 10 Interactive Server) and Supabase (Postgres + Auth + Private Storage + Row Level Security). It never buys, sells, or stores blood inventory, and enforces strict database-level separation so donors never see patient identity or requester contact information.
 
 ## System Architecture
 
 ```mermaid
 flowchart LR
-    U[Requester / Donor / Moderator Browser] -->|HTTPS + CSP + Turnstile| WEB[BloodMatch.Web<br/>.NET 10 Blazor Server]
+    U[Requester / Donor / Moderator Browser] -->|HTTPS + CSP + Turnstile| WEB[Dono.Web<br/>.NET 10 Blazor Server]
 
     subgraph APP[Application Services & Workers]
         AUTH[Auth & ConsentService<br/>AppRateLimiter + Turnstile]

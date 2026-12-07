@@ -1,7 +1,7 @@
-using BloodMatch.Web.Models;
+using Dono.Web.Models;
 using Xunit;
 
-namespace BloodMatch.Tests;
+namespace Dono.Tests;
 
 public sealed class BloodCompatibilityTests
 {

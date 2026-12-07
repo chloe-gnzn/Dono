@@ -192,16 +192,16 @@ INSERT INTO public.consent_documents (consent_type, version, title, summary, bod
     (
         'terms_of_service',
         '1.0',
-        'BloodMatch Terms of Service',
-        'Non-commercial intermediary agreement for all BloodMatch users.',
-        'BloodMatch is a strictly non-commercial community platform connecting families seeking blood with volunteer donors. Buying, selling, or soliciting payment for blood or donor referrals is strictly prohibited.',
+        'Dono Terms of Service',
+        'Non-commercial intermediary agreement for all Dono users.',
+        'Dono is a strictly non-commercial community platform connecting families seeking blood with volunteer donors. Buying, selling, or soliciting payment for blood or donor referrals is strictly prohibited.',
         true
     ),
     (
         'privacy_policy',
         '1.0',
-        'BloodMatch Privacy Policy',
-        'How BloodMatch protects patient identities and personal data.',
+        'Dono Privacy Policy',
+        'How Dono protects patient identities and personal data.',
         'Patient names, room/ward details, and direct contact numbers are stored in restricted tables accessible only to the requesting account and verified moderators. Donors receive anonymized request details only.',
         true
     ),

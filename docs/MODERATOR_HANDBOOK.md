@@ -1,12 +1,12 @@
-# BloodMatch Moderator & Admin Handbook
+# Dono Moderator & Admin Handbook
 
-Welcome to the BloodMatch moderation team. Every blood request passes through human verification before compatible donors are alerted.
+Welcome to the Dono moderation team. Every blood request passes through human verification before compatible donors are alerted.
 
 ## Core Principles
 
-1. **Non-Commercial Compliance (RA 7719)**: BloodMatch strictly prohibits buying, selling, or offering monetary compensation for blood. Deny and report any request mentioning payment or fees.
+1. **Non-Commercial Compliance (RA 7719)**: Dono strictly prohibits buying, selling, or offering monetary compensation for blood. Deny and report any request mentioning payment or fees.
 2. **Patient Privacy (RA 10173)**: Never share patient names, ward numbers, phone numbers, or hospital document screenshots outside the `/moderator` workspace.
-3. **Emergency Rule**: BloodMatch is a volunteer coordination portal. If a requester reports an acute life-threatening hemorrhage without hospital care, advise them to contact the hospital blood bank or emergency services immediately.
+3. **Emergency Rule**: Dono is a volunteer coordination portal. If a requester reports an acute life-threatening hemorrhage without hospital care, advise them to contact the hospital blood bank or emergency services immediately.
 
 ---
 

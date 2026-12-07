@@ -1,14 +1,14 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using BloodMatch.Web.Configuration;
-using BloodMatch.Web.Services.Email;
-using BloodMatch.Web.Services.Security;
+using Dono.Web.Configuration;
+using Dono.Web.Services.Email;
+using Dono.Web.Services.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
 
-namespace BloodMatch.Tests;
+namespace Dono.Tests;
 
 public sealed class ServiceSecurityTests
 {
@@ -50,7 +50,7 @@ public sealed class ServiceSecurityTests
     {
         var builder = new NotificationEmailTemplateBuilder(Options.Create(new EmailSettings
         {
-            BaseUrl = "https://bloodmatch.example.com"
+            BaseUrl = "https://dono.example.com"
         }));
 
         using var doc = JsonDocument.Parse("""

@@ -18,10 +18,10 @@ BEGIN
     -- Bypass open-request limit just in case
     INSERT INTO auth.users (id, email, raw_user_meta_data, aud, role)
     VALUES
-        (v_req_user_1, 'rls_req1_' || v_req_user_1 || '@bloodmatch.test', '{"role":"requester","full_name":"Req One"}', 'authenticated', 'authenticated'),
-        (v_req_user_2, 'rls_req2_' || v_req_user_2 || '@bloodmatch.test', '{"role":"requester","full_name":"Req Two"}', 'authenticated', 'authenticated'),
-        (v_donor_user, 'rls_donor_' || v_donor_user || '@bloodmatch.test', '{"role":"donor","full_name":"Test Donor"}', 'authenticated', 'authenticated'),
-        (v_mod_user,   'rls_mod_'   || v_mod_user   || '@bloodmatch.test', '{"role":"moderator","full_name":"Test Mod"}', 'authenticated', 'authenticated');
+        (v_req_user_1, 'rls_req1_' || v_req_user_1 || '@dono.test', '{"role":"requester","full_name":"Req One"}', 'authenticated', 'authenticated'),
+        (v_req_user_2, 'rls_req2_' || v_req_user_2 || '@dono.test', '{"role":"requester","full_name":"Req Two"}', 'authenticated', 'authenticated'),
+        (v_donor_user, 'rls_donor_' || v_donor_user || '@dono.test', '{"role":"donor","full_name":"Test Donor"}', 'authenticated', 'authenticated'),
+        (v_mod_user,   'rls_mod_'   || v_mod_user   || '@dono.test', '{"role":"moderator","full_name":"Test Mod"}', 'authenticated', 'authenticated');
 
     UPDATE public.profiles SET role = 'moderator' WHERE id = v_mod_user;
 

@@ -7,18 +7,18 @@ WORKDIR /src
 ARG TARGETARCH=amd64
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/* && \
     TAILWIND_ARCH=$([ "$TARGETARCH" = "arm64" ] && echo "linux-arm64" || echo "linux-x64") && \
-    mkdir -p src/BloodMatch.Web/tools && \
+    mkdir -p src/Dono.Web/tools && \
     curl -sSL "https://github.com/tailwindlabs/tailwindcss/releases/latest/download/tailwindcss-${TAILWIND_ARCH}" \
-      -o src/BloodMatch.Web/tools/tailwindcss && \
-    chmod +x src/BloodMatch.Web/tools/tailwindcss
+      -o src/Dono.Web/tools/tailwindcss && \
+    chmod +x src/Dono.Web/tools/tailwindcss
 
-COPY BloodMatch.sln ./
-COPY src/BloodMatch.Web/BloodMatch.Web.csproj src/BloodMatch.Web/
-COPY tests/BloodMatch.Tests/BloodMatch.Tests.csproj tests/BloodMatch.Tests/
-RUN dotnet restore BloodMatch.sln
+COPY Dono.sln ./
+COPY src/Dono.Web/Dono.Web.csproj src/Dono.Web/
+COPY tests/Dono.Tests/Dono.Tests.csproj tests/Dono.Tests/
+RUN dotnet restore Dono.sln
 
 COPY . .
-RUN dotnet publish src/BloodMatch.Web/BloodMatch.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish src/Dono.Web/Dono.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -36,4 +36,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD curl -fsS http://localhost:8080/healthz || exit 1
 
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "BloodMatch.Web.dll"]
+ENTRYPOINT ["dotnet", "Dono.Web.dll"]

@@ -19,6 +19,7 @@ Apply every migration in `supabase/migrations/` in exact chronological order (vi
 13. `202611300008_matching_dispatch_and_escalation.sql`
 14. `202611300009_fulfillment_and_reports.sql`
 15. `202611300010_hardening_audit_retention_and_privacy.sql`
+16. `202612070001_rebrand_to_dono.sql`
 
 If using Supabase CLI:
 
@@ -44,8 +45,8 @@ Never commit secrets (`ServiceRoleKey`, SMTP passwords, Resend API key, or Turns
 | `Supabase__AnonKey` | Yes | Supabase project `anon` public key |
 | `Supabase__ServiceRoleKey` | Yes (Server) | Supabase `service_role` key used ONLY by background workers (`OutboxDispatcherService`, `MatchingEscalationService`, `DataRetentionService`) and account deletion cleanup |
 | `Email__Provider` | Yes | `Logging` (dev), `Resend`, or `Smtp` |
-| `Email__BaseUrl` | Yes | Public URL of the app (e.g. `https://bloodmatch.example.org`) |
-| `Email__FromAddress` | Yes | Sender address (e.g. `no-reply@bloodmatch.example.org`) |
+| `Email__BaseUrl` | Yes | Public URL of the app (e.g. `https://dono.example.org`) |
+| `Email__FromAddress` | Yes | Sender address (e.g. `no-reply@dono.example.org`) |
 | `Email__Resend__ApiKey` | If `Resend` | Resend API key |
 | `Email__Smtp__Host` | If `Smtp` | SMTP hostname, plus `Port`, `Username`, `Password` |
 | `Security__Turnstile__Enabled` | Recommended | `true` to enforce Cloudflare Turnstile CAPTCHA on `/register` |
@@ -62,14 +63,14 @@ Never commit secrets (`ServiceRoleKey`, SMTP passwords, Resend API key, or Turns
 Build and run locally or in any container runtime:
 
 ```bash
-docker build -t bloodmatch:latest .
+docker build -t dono:latest .
 docker run -d -p 8080:8080 \
   -e Supabase__Url="https://YOUR_PROJECT_REF.supabase.co" \
   -e Supabase__AnonKey="YOUR_ANON_KEY" \
   -e Supabase__ServiceRoleKey="YOUR_SERVICE_ROLE_KEY" \
   -e Email__Provider="Logging" \
   -e Email__BaseUrl="http://localhost:8080" \
-  --name bloodmatch bloodmatch:latest
+  --name dono dono:latest
 ```
 
 Verify health endpoint: `GET http://localhost:8080/healthz` returns `Healthy`.

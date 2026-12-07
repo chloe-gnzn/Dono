@@ -24,13 +24,13 @@ jobs:
           ./scripts/setup-tailwind.sh
 
       - name: Restore dependencies
-        run: dotnet restore BloodMatch.sln
+        run: dotnet restore Dono.sln
 
       - name: Build solution
-        run: dotnet build BloodMatch.sln --no-restore --configuration Release
+        run: dotnet build Dono.sln --no-restore --configuration Release
 
       - name: Run xUnit & bUnit tests
-        run: dotnet test BloodMatch.sln --no-build --configuration Release --verbosity normal
+        run: dotnet test Dono.sln --no-build --configuration Release --verbosity normal
 
       - name: Verify SQL migrations and RLS test files exist
         run: |

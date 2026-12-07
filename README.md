@@ -1,4 +1,4 @@
-# BloodMatch
+# Dono
 
 A non-commercial blood matching portal compliant with **RA 7719** (National Blood Services Act) and **RA 10173** (Data Privacy Act of 2012). It connects families who need blood with compatible volunteer donors, with trained moderators verifying every request before alerts go out. Patient identities are isolated behind database Row Level Security (`request_private`) and never shown to donors.
 
@@ -23,7 +23,7 @@ A non-commercial blood matching portal compliant with **RA 7719** (National Bloo
 
 2. **Configure Supabase secrets**:
    ```bash
-   cd src/BloodMatch.Web
+   cd src/Dono.Web
    dotnet user-secrets set "Supabase:Url" "https://YOUR_PROJECT_REF.supabase.co"
    dotnet user-secrets set "Supabase:AnonKey" "YOUR_ANON_KEY"
    dotnet user-secrets set "Supabase:ServiceRoleKey" "YOUR_SERVICE_ROLE_KEY"
@@ -34,8 +34,8 @@ A non-commercial blood matching portal compliant with **RA 7719** (National Bloo
 
 4. **Run the app & tests**:
    ```bash
-   dotnet test BloodMatch.sln
-   dotnet run --project src/BloodMatch.Web --launch-profile http
+   dotnet test Dono.sln
+   dotnet run --project src/Dono.Web --launch-profile http
    ```
    Open `http://localhost:5080`. Health check: `/healthz`.
 

@@ -3,7 +3,7 @@ set -euo pipefail
 
 VERSION="v3.4.17"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEST="$ROOT/src/BloodMatch.Web/tools/tailwindcss"
+DEST="$ROOT/src/Dono.Web/tools/tailwindcss"
 
 case "$(uname -s)" in
   Linux)  OS="linux" ;;

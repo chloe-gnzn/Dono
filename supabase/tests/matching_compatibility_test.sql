@@ -22,15 +22,15 @@ DECLARE
 BEGIN
     INSERT INTO auth.users (id, email)
     VALUES
-        (v_req_user, 'test-req@bloodmatch.local'),
-        (v_req_user_2, 'test-req2@bloodmatch.local'),
-        (v_donor_o_neg, 'test-oneg@bloodmatch.local'),
-        (v_donor_o_pos, 'test-opos@bloodmatch.local'),
-        (v_donor_ab_neg, 'test-abneg@bloodmatch.local'),
-        (v_donor_ab_pos, 'test-abpos@bloodmatch.local'),
-        (v_donor_cooldown, 'test-cool@bloodmatch.local'),
-        (v_donor_unavail, 'test-unavail@bloodmatch.local'),
-        (v_donor_prov, 'test-prov@bloodmatch.local')
+        (v_req_user, 'test-req@dono.local'),
+        (v_req_user_2, 'test-req2@dono.local'),
+        (v_donor_o_neg, 'test-oneg@dono.local'),
+        (v_donor_o_pos, 'test-opos@dono.local'),
+        (v_donor_ab_neg, 'test-abneg@dono.local'),
+        (v_donor_ab_pos, 'test-abpos@dono.local'),
+        (v_donor_cooldown, 'test-cool@dono.local'),
+        (v_donor_unavail, 'test-unavail@dono.local'),
+        (v_donor_prov, 'test-prov@dono.local')
     ON CONFLICT (id) DO NOTHING;
 
     INSERT INTO public.profiles (id, role, full_name, city, province)

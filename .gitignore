@@ -27,25 +27,20 @@ coverage*/
 *.swo
 *~
 
-# Secrets, environment variables, certificates, and personal data exports
+# Secrets, environment variables, certificates, and JSON config/data files
 .env
 .env.*
 !.env.example
-appsettings.*.local.json
-appsettings.Local.json
-appsettings.Production.json
-appsettings.Secrets.json
-secrets.json
+*.json
 *.pfx
 *.pem
 *.key
 *.crt
-bloodmatch-personal-data-*.json
 
 # Tailwind standalone CLI binary and compiled output
-src/BloodMatch.Web/tools/*
-!src/BloodMatch.Web/tools/.gitkeep
-src/BloodMatch.Web/wwwroot/css/app.css
+src/Dono.Web/tools/*
+!src/Dono.Web/tools/.gitkeep
+src/Dono.Web/wwwroot/css/app.css
 
 # Supabase local CLI artifacts
 supabase/.temp/

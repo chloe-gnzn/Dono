@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $Version = "v3.4.17"
 $Root = Split-Path -Parent $PSScriptRoot
-$ToolsDir = Join-Path $Root "src\BloodMatch.Web\tools"
+$ToolsDir = Join-Path $Root "src\Dono.Web\tools"
 $Dest = Join-Path $ToolsDir "tailwindcss.exe"
 
 $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }

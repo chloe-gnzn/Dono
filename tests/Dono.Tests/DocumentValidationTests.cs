@@ -1,8 +1,8 @@
 using System.Text;
-using BloodMatch.Web.Services;
+using Dono.Web.Services;
 using Xunit;
 
-namespace BloodMatch.Tests;
+namespace Dono.Tests;
 
 public sealed class DocumentValidationTests
 {

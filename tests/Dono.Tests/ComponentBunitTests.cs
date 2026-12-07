@@ -1,10 +1,10 @@
-using BloodMatch.Web.Components.UI;
-using BloodMatch.Web.Models;
-using BloodMatch.Web.Services;
+using Dono.Web.Components.UI;
+using Dono.Web.Models;
+using Dono.Web.Services;
 using Bunit;
 using Xunit;
 
-namespace BloodMatch.Tests;
+namespace Dono.Tests;
 
 public sealed class ComponentBunitTests : TestContext
 {

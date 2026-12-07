@@ -2,7 +2,7 @@
 .github
 **/bin
 **/obj
-src/BloodMatch.Web/tools
+src/Dono.Web/tools
 .local
 *.user
 *.suo
